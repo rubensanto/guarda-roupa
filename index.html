@@ -292,6 +292,11 @@ input[type="date"]{min-height:44px;border-radius:12px;border:1px solid var(--lin
 .trplan{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .trday{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border-radius:14px;border:1px solid var(--line)}
 .trday small{font-size:12px;color:var(--muted);white-space:nowrap}
+.trday .chip{min-height:30px;font-size:13px;padding:0 10px}
+.trday.plan{border-style:dashed}
+.trlist{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.trrow{flex:none;text-align:left;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:2px;color:var(--fg);font:inherit}
+.trrow b{display:flex;gap:6px;align-items:center;font-size:15px}.trrow small{color:var(--muted);font-size:12.5px}
 .withrow button{flex:none;width:56px;height:56px;padding:0;border-radius:12px;background:var(--tile);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 .withrow button img{width:80%;height:80%;object-fit:contain}
 .withrow button[aria-pressed="true"]{border:2px solid var(--fg)}
@@ -1434,6 +1439,7 @@ function upcomingTrip() { const t = today(); return S.trips.filter((tr) => tripO
 function finishedTrip() { const t = today(); return S.trips.filter((tr) => tripOpen(tr) && tr.end < t).sort((a, b) => b.end.localeCompare(a.end))[0] || null; }
 const tripPool = () => { const tr = activeTrip(); return tr ? new Set(tr.packed) : null; };
 const tripExtras = (tr) => { const n = tripDays(tr).length; return n ? [['x:meias', 'Meias', Math.min(n, TRIP_TEES) + 1 + ' pares'], ['x:roupa', 'Roupa interior', Math.min(n, TRIP_TEES) + 1 + ' peças']] : []; };
+const outfitsDuring = (tr) => S.days.filter((d) => d.worn && (d.pieces || []).length && d.date >= tr.start && d.date <= tr.end).length;
 function tripUsed(tr) { const used = new Set(); S.days.filter((d) => d.worn && d.date >= tr.start && d.date <= tr.end).forEach((d) => (d.pieces || []).forEach((id) => used.add(id))); return used; }
 const dayWx = (tr, d) => { const w = tr.wx && tr.wx[d]; return w ? { feel: w.feel, rain: !!w.rain, wind: w.wind || 0, src: 'live' } : { feel: SEASON[parse(d).getMonth()], rain: false, wind: 0, src: 'season' }; };
 
@@ -1511,7 +1517,7 @@ function tripFormHtml(T) {
   h += '<div style="display:flex;gap:10px"><label class="field" for="tr-start" style="flex:1">Ida<input type="date" id="tr-start" value="' + esc(T.start || '') + '"></label><label class="field" for="tr-end" style="flex:1">Volta<input type="date" id="tr-end" value="' + esc(T.end || '') + '"></label></div>'
     + '<div class="toolbar"><span style="font-size:14px;font-weight:500">Treinos na viagem</span><span style="display:flex;align-items:center;gap:10px"><button class="chip" data-tr-train="-1" aria-label="Menos um treino">−</button><b style="min-width:1.2em;text-align:center">' + (T.train || 0) + '</b><button class="chip" data-tr-train="1" aria-label="Mais um treino">+</button></span></div>';
   if (T.msg) h += '<p class="status err" role="status">' + esc(T.msg) + '</p>';
-  h += '<button class="btn primary" data-tr-make' + (T.busy ? ' disabled' : '') + '>' + I('sparkles') + (T.busy ? 'A preparar a mala…' : T.id ? 'Guardar e propor a mala outra vez' : 'Preparar a mala') + '</button>';
+  h += '<button class="btn primary" data-tr-make' + (T.busy ? ' disabled' : '') + '>' + I('sparkles') + (T.busy ? 'A preparar a mala…' : T.id && tripById(T.id) && (tripById(T.id).end < today() || tripById(T.id).status === 'desfeita') ? 'Guardar' : T.id ? 'Guardar e propor a mala outra vez' : 'Preparar a mala') + '</button>';
   if (T.id) h += '<button class="btn" data-tr-formcancel>Cancelar</button>';
   return h;
 }
@@ -1525,7 +1531,7 @@ function tripViewHtml(T, tr) {
   // a mala
   const ps = [...packed].map(pieceById).filter(Boolean).sort((a, b) => SUB_ORDER.indexOf(subOf(a)) - SUB_ORDER.indexOf(subOf(b))), ex = tripExtras(tr);
   const nOk = ps.filter((p) => ok.has(p.id)).length + ex.filter((x) => ok.has(x[0])).length, tot = ps.length + ex.length;
-  h += '<div class="sec" style="margin-top:6px"><h3 style="margin:0">A mala</h3><span class="badge' + (nOk === tot && tot ? ' ok' : '') + '">' + nOk + '/' + tot + ' arrumadas</span></div><div class="bag">';
+  h += '<div class="sec" style="margin-top:6px"><h3 style="margin:0">' + (tr.end < t || tr.status === 'desfeita' ? 'O que levaste' : 'A mala') + '</h3><span class="badge' + (nOk === tot && tot ? ' ok' : '') + '">' + nOk + '/' + tot + ' arrumadas</span></div><div class="bag">';
   let lastG = '';
   ps.forEach((p) => {
     const g = subInfo(subOf(p)).label; if (g !== lastG) { h += '<h4>' + esc(g) + '</h4>'; lastG = g; }
@@ -1539,15 +1545,19 @@ function tripViewHtml(T, tr) {
     h += '<p class="status" style="font-size:13px">Toca numa peça para a pôr na mala.</p><div class="withrow" role="group" aria-label="Peças para juntar">' + rest.map((p) => '<button data-tr-add="' + esc(p.id) + '" title="' + esc(p.name) + '" aria-label="Pôr ' + esc(p.name) + ' na mala"><img src="' + pieceSrc(p) + '" alt=""></button>').join('') + '</div>'
       + '<button class="chip" data-tr-addopen style="align-self:flex-start">' + I('check', 14) + 'Já está</button>';
   } else h += '<button class="chip" data-tr-addopen style="align-self:flex-start">' + I('plus', 14) + 'Pôr outra peça na mala</button>';
-  // um fit possível por dia (só com o que continua na mala)
-  const plan = (tr.plan || []).filter((e) => (e.ids || []).every((id) => packed.has(id) && pieceById(id)));
-  if (plan.length) {
-    h += '<h3 style="margin:8px 0 0">Dá para isto</h3><p class="status" style="font-size:13px">Um fit possível por dia. Na viagem, o Hoje propõe fits todos os dias só com o que está na mala.</p>'
-      + '<div class="trplan">' + plan.map((e) => '<div class="trday"><small>' + (e.kind !== 'normal' ? I(KIND_IC[e.kind], 12) + ' ' : '') + WEEK[parse(e.date).getDay()].slice(0, 3) + ' ' + parse(e.date).getDate() + '</small>' + dressedHtml(e.ids, 96, false, []) + '</div>').join('') + '</div>';
-  }
-  h += '<div class="stack" style="gap:8px;margin-top:6px"><button class="btn" data-tr-replan' + (T.busy ? ' disabled' : '') + '>' + I('refresh') + (T.busy ? 'A preparar…' : 'Propor a mala outra vez') + '</button>'
+  // dia a dia: o que vesti (dá para alterar ou registar) e, nos dias sem registo, a proposta da mala
+  const planOf = (d) => (tr.plan || []).find((e) => e.date === d && e.kind === 'normal' && (e.ids || []).every((id) => packed.has(id) && pieceById(id)));
+  h += '<h3 style="margin:8px 0 0">Dia a dia</h3><p class="status" style="font-size:13px">' + (tr.end < t || tr.status === 'desfeita' ? 'O que vestiste em cada dia. Toca em «Alterar» para mudar ou em «Registar» num dia que falte.' : 'O que vestiste e, nos outros dias, um fit possível com a mala. Nos dias da viagem, o Hoje propõe fits só com o que está na mala.') + '</p><div class="trplan">';
+  days.forEach((d) => {
+    const lbl = WEEK[parse(d).getDay()].slice(0, 3) + ' ' + parse(d).getDate(), outs = outfitsOn(d).filter((o) => (o.pieces || []).length);
+    if (outs.length) outs.forEach((o, k) => { h += '<div class="trday"><small>' + (kindOf(o) !== 'normal' ? I(KIND_IC[kindOf(o)], 12) + ' ' : '') + lbl + (outs.length > 1 ? ' · ' + (k + 1) : '') + ' · vestiste</small>' + dressedHtml(uids(o), 96, o.closed, o.opened) + '<button class="chip" data-tr-eday="' + esc(o.id) + '">' + I('edit', 13) + 'Alterar</button></div>'; });
+    else { const e = planOf(d); h += '<div class="trday plan"><small>' + lbl + (e ? ' · proposta' : '') + '</small>' + (e ? dressedHtml(e.ids, 96, false, []) : '<span class="ph" style="width:96px;height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted)">' + I('shirt', 26) + '</span>') + (d <= t ? '<button class="chip" data-tr-nday="' + d + '">' + I('plus', 13) + 'Registar</button>' : '') + '</div>'; }
+  });
+  h += '</div>';
+  const past = tr.end < t || tr.status === 'desfeita';
+  h += '<div class="stack" style="gap:8px;margin-top:6px">' + (past ? '' : '<button class="btn" data-tr-replan' + (T.busy ? ' disabled' : '') + '>' + I('refresh') + (T.busy ? 'A preparar…' : 'Propor a mala outra vez') + '</button>')
     + '<button class="btn" data-tr-edit>' + I('edit') + 'Mudar destino, datas ou treinos</button>'
-    + (tr.end < t ? '<button class="btn primary" data-tr-unpack="' + esc(tr.id) + '">' + I('check') + 'Desfazer a mala</button>' : '')
+    + (tr.end < t && tr.status !== 'desfeita' ? '<button class="btn primary" data-tr-unpack="' + esc(tr.id) + '">' + I('check') + 'Desfazer a mala</button>' : '')
     + (T.confirmDel ? '<div class="note" style="display:flex;flex-direction:column;gap:10px"><span>Apagar esta viagem? Os dias que já registaste não mudam.</span><div class="btnrow"><button class="btn" data-tr-delno>Cancelar</button><button class="btn" data-tr-delok style="background:var(--new-ink);color:#fff;border-color:var(--new-ink)">' + I('trash') + 'Apagar</button></div></div>'
       : '<button class="chip" data-tr-del style="align-self:center">' + I('trash', 14) + 'Apagar viagem</button>') + '</div>';
   if (T.msg) h += '<p class="status err" role="status">' + esc(T.msg) + '</p>';
@@ -1580,15 +1590,20 @@ async function tripMake() { // cria ou muda a viagem e propõe a mala
       const rs = await tripGeo(T.q); if (!rs.length) throw new Error('Não encontrei «' + T.q + '». Experimenta o nome da cidade.');
       T.place = rs[0];
     }
-    const tr = Object.assign({}, T.id ? tripById(T.id) : {}, { place: { name: T.place.name, country: T.place.country || '', lat: T.place.lat, lon: T.place.lon }, start: T.start, end: T.end, train: T.train || 0, status: 'aberta' });
+    const tr = Object.assign({}, T.id ? tripById(T.id) : {}, { place: { name: T.place.name, country: T.place.country || '', lat: T.place.lat, lon: T.place.lon }, start: T.start, end: T.end, train: T.train || 0 });
     tr.wx = await tripWx(tr);
-    const pl = planTrip(tr);
+    const keepBag = T.id && (tr.end < today() || tr.status === 'desfeita'); // viagem passada: a mala é o que levei, não se volta a propor
+    const pl = keepBag ? { packed: tr.packed || [], plan: tr.plan || [] } : planTrip(tr);
     if (!pl.packed.length) throw new Error('Não consegui montar fits: falta-me uma parte de cima, umas calças ou um calçado no armário casual.');
-    const data = { place: tr.place, start: tr.start, end: tr.end, train: tr.train, packed: pl.packed, plan: pl.plan, wx: tr.wx, ok: (tr.ok || []).filter((id) => id.startsWith('x:') || pl.packed.includes(id)), status: 'aberta', createdAt: tr.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const data = { place: tr.place, start: tr.start, end: tr.end, train: tr.train, packed: pl.packed, plan: pl.plan, wx: tr.wx, ok: (tr.ok || []).filter((id) => id.startsWith('x:') || pl.packed.includes(id)), status: keepBag ? (tr.status || 'desfeita') : 'aberta', createdAt: tr.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
     if (T.id) await db.doc('trips/' + T.id).set(data); else { const ref = await db.collection('trips').add(data); T.id = ref.id; }
-    T.form = false; T.results = null; toast('Mala proposta: ' + pl.packed.length + ' peças para ' + tripDays(tr).length + (tripDays(tr).length === 1 ? ' dia.' : ' dias.'));
+    T.form = false; T.results = null; if (keepBag) toast('Viagem guardada.'); else toast('Mala proposta: ' + pl.packed.length + ' peças para ' + tripDays(tr).length + (tripDays(tr).length === 1 ? ' dia.' : ' dias.'));
   } catch (e) { T.msg = e && e.message && !/^http|fetch/i.test(e.message) ? e.message : 'Sem ligação: não consegui procurar o destino ou a previsão.'; }
   T.busy = false; if (S.tripSheet) renderSheet(); render();
+}
+function tripAddWorn(tr) { // o que vesti nos dias da viagem fica na mala (e arrumado)
+  const w = [...tripUsed(tr)].filter((id) => pieceById(id) && !(tr.packed || []).includes(id));
+  if (w.length) tripPatch(tr.id, { packed: (tr.packed || []).concat(w), ok: (tr.ok || []).concat(w) });
 }
 function tripPatch(id, patch) { const tr = tripById(id); if (!tr || !db) return; Object.assign(tr, patch); renderSheet(); render(); db.doc('trips/' + id).update(patch).catch(() => {}); }
 document.addEventListener('click', (ev) => {
@@ -1616,6 +1631,8 @@ document.addEventListener('click', (ev) => {
   if (t.dataset.trRm) { const id = t.dataset.trRm; tripPatch(tr.id, { packed: (tr.packed || []).filter((x) => x !== id), ok: (tr.ok || []).filter((x) => x !== id) }); return; }
   if (t.dataset.trAdd) { const id = t.dataset.trAdd; if (!(tr.packed || []).includes(id)) tripPatch(tr.id, { packed: (tr.packed || []).concat(id) }); return; }
   if (t.hasAttribute('data-tr-addopen')) { T.adding = !T.adding; renderSheet(); return; }
+  if (t.dataset.trEday) { const d = dayById(t.dataset.trEday); if (!d) return; S.tripReturn = tr.id; S.tripSheet = null; S.builder = { sel: (d.pieces || []).filter((id) => { const p = pieceById(id); return p && !p.removed; }), title: d.title || '', closed: !!d.closed, opened: (d.opened || []).slice(), under: d.under || '', socks: d.socks || '', off: (d.off || []).slice(), kind: kindOf(d), editDay: d.id }; renderSheet(); return; }
+  if (t.dataset.trNday) { const d = t.dataset.trNday, e = (tr.plan || []).find((x) => x.date === d && x.kind === 'normal'); S.tripReturn = tr.id; S.tripSheet = null; S.builder = { sel: e ? e.ids.filter((id) => (tr.packed || []).includes(id) && pieceById(id)) : [], title: '', closed: false, opened: [], under: '', socks: '', off: [], kind: 'normal', editDay: newDayId(d).id, editDate: d }; renderSheet(); return; }
   if (t.hasAttribute('data-tr-del')) { T.confirmDel = true; renderSheet(); return; }
   if (t.hasAttribute('data-tr-delno')) { T.confirmDel = false; renderSheet(); return; }
   if (t.hasAttribute('data-tr-delok')) { const id = tr.id; S.tripSheet = null; renderSheet(); if (db) db.doc('trips/' + id).delete().then(() => { toast('Viagem apagada.'); render(); }).catch(() => {}); return; }
@@ -2033,6 +2050,8 @@ function viewFits() {
     return h + '<section class="stack" aria-label="Fits">' + body + '</section>';
   }
   // histórico: todos os outfits usados, com filtro por tipo (normal, treino, jogo)
+  const trs = S.trips.slice().sort((a, b) => b.start.localeCompare(a.start));
+  if (trs.length) h += '<section class="stack" style="gap:8px" aria-label="Viagens"><h3 style="margin:0;display:flex;gap:6px;align-items:center">' + I('suitcase', 17) + 'Viagens</h3><div class="trlist">' + trs.map((tr) => { const n = outfitsDuring(tr), st = tr.start > today() ? 'daqui a ' + diffDays(today(), tr.start) + ' d' : tr.end >= today() && tripOpen(tr) ? 'em viagem' : n + (n === 1 ? ' outfit' : ' outfits'); return '<button class="trrow" data-tr-open="' + esc(tr.id) + '"><b>' + esc(tripPlace(tr)) + '</b><small>' + esc(fmtShort(tr.start)) + ' – ' + esc(fmtShort(tr.end)) + ' · ' + st + '</small></button>'; }).join('') + '</div></section>';
   h += fitPieceRow(worn());
   const allPast = worn().filter(hasAll).sort((a, b) => b.date.localeCompare(a.date) || (b.slot || 1) - (a.slot || 1));
   const hk = KINDS[S.histKind] ? S.histKind : 'all', past = allPast.filter((d) => hk === 'all' || kindOf(d) === hk), shownN = S.histN || 14;
@@ -2310,7 +2329,7 @@ async function saveBuilder(mode) {
       S.builder = null; renderSheet(); render(); return;
     }
     if (mode === 'edit') {
-      const day = dayById(B.editDay) || { id: B.editDay, date: today() }, t = day.date;
+      const day = dayById(B.editDay) || { id: B.editDay, date: B.editDate || today() }, t = day.date;
       const f = day.fit && S.fits.find((x) => x.id === day.fit);
       const same = f && f.pieces && fitKey(f.pieces) === fitKey(pieces) && (f.under || '') === under && (f.socks || '') === socks;
       const other = fitOf(pieces, f && f.id); // these pieces are already a fit: the day becomes that one
@@ -2361,6 +2380,7 @@ function renderSheet(force) {
     const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; dzDrawPhoto(); cutMount(); if (S.designer.useFree) frMount(); return;
   }
   el.dataset.mode = '';
+  if (S.tripReturn && !S.builder && !S.open) { const tr = tripById(S.tripReturn); S.tripReturn = null; if (tr) { tripAddWorn(tr); S.tripSheet = { id: tr.id }; renderSheet(); return; } }
   if (S.tripSheet) { tripKeep(); el.hidden = false; el.dataset.mode = 'trip'; el.innerHTML = tripSheetHtml(); const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; return; }
   if (S.builder) { el.hidden = false; el.innerHTML = builderHtml(); const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; return; }
   const p = S.open && pieceById(S.open);
