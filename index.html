@@ -275,6 +275,23 @@ nav.tabs svg{width:24px;height:24px}
 .hatsw i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
 .hatsw[aria-checked="true"] i{background:var(--fg)}.hatsw[aria-checked="true"] i::after{transform:translateX(18px);background:var(--bg)}
 .withrow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px}
+/* viagens */
+input[type="date"]{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font:inherit;color:var(--fg);width:100%}
+.trwx{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.trwx span{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:12px;background:var(--sunk);font-size:13px;min-width:54px}
+.trwx small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.bag{display:flex;flex-direction:column;gap:6px}
+.bag h4{margin:6px 0 0;font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.bagi{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 4px;border-radius:14px;border:1px solid var(--line)}
+.bagi img,.bagi .ph{width:44px;height:44px;object-fit:contain;border-radius:10px;background:var(--tile);flex:none}
+.bagi .ph{display:flex;align-items:center;justify-content:center}
+.bagi span{flex:1;min-width:0;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bagi.ok span{color:var(--muted);text-decoration:line-through}
+.bagck{flex:none;width:32px;height:32px;border-radius:16px;border:2px solid var(--line);background:none;display:flex;align-items:center;justify-content:center;color:transparent}
+.bagck[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.trplan{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.trday{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border-radius:14px;border:1px solid var(--line)}
+.trday small{font-size:12px;color:var(--muted);white-space:nowrap}
 .withrow button{flex:none;width:56px;height:56px;padding:0;border-radius:12px;background:var(--tile);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 .withrow button img{width:80%;height:80%;object-fit:contain}
 .withrow button[aria-pressed="true"]{border:2px solid var(--fg)}
@@ -484,7 +501,7 @@ const LS = (() => {
     docs.forEach((r) => col(r.col).set(r.id, r.data));
     const blobs = await tx('blobs', 'readonly', (s) => reqP(s.getAll()));
     blobs.forEach((r) => urls.set(r.id, URL.createObjectURL(r.blob)));
-    ['pieces', 'fits', 'days', 'uploads', 'games', 'push'].forEach(col);
+    ['pieces', 'fits', 'days', 'uploads', 'games', 'push', 'trips'].forEach(col);
     return { db, assets };
   }
 
@@ -806,7 +823,7 @@ const SORTS = [
   { id: 'name', label: 'Nome (A–Z)' }
 ];
 
-const S = { dataSheet: null, pieces: [], allPieces: [], viewer: null, confirmDel: false, uploads: [], days: [], fits: [], games: [], kind: 'normal', adding: false, confirmDay: null, ready: false, offline: false, tab: 'hoje', filter: 'all', sort: 'cold',
+const S = { dataSheet: null, pieces: [], allPieces: [], viewer: null, confirmDel: false, uploads: [], days: [], fits: [], games: [], trips: [], tripSheet: null, kind: 'normal', adding: false, confirmDay: null, ready: false, offline: false, tab: 'hoje', filter: 'all', sort: 'cold',
   period: 90, fitFilter: 'all', withPieces: [], backs: new Set(), pickPiece: false, open: null, builder: null, upKind: 'vestido', busy: false, msg: '', msgErr: false };
 let db = null, assets = null;
 S.elements = [];
@@ -868,6 +885,7 @@ const ICONS = {
   shirt2: '<path d="M9 4 4 6.5l1.8 4.2L8 10v10h8V10l2.2.7L20 6.5 15 4l-3 3.2z"/><path d="M12 7.2V20M9 4l1.3 4.4L12 7.2l1.7 1.2L15 4"/>',
   shirtOpen: '<path d="M9 4 4 6.5l1.8 4.2L8 10v10h2.8V8zM15 4l5 2.5-1.8 4.2L16 10v10h-2.8V8z"/>',
   tee: '<path d="M9 4l-5 2.5 1.8 4.2L8 10v10h8V10l2.2.7L20 6.5 15 4c-.4 1.7-1.6 2.6-3 2.6S9.4 5.7 9 4z"/>',
+  suitcase: '<rect x="3.5" y="7" width="17" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M8 11v5M16 11v5"/>',
   turn: '<circle cx="12" cy="5" r="2.2"/><path d="M9.3 17v-4.8a2.7 2.7 0 0 1 5.4 0V17"/><path d="M5 12.6C3.1 13.4 2 14.4 2 15.5c0 2.5 4.5 4.5 10 4.5 2 0 3.8-.3 5.4-.7M19 12.6c1.9.8 3 1.8 3 2.9 0 1-.7 1.9-2 2.6"/><path d="M15.2 17.6l2.4 1.7-1.7 2.4"/>',
 };
 const I = (n, s) => '<svg class="i" width="' + (s || 18) + '" height="' + (s || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
@@ -968,11 +986,12 @@ function viewToday() {
   let h = '<div class="top"><div class="head"><p class="eyebrow">' + esc(fmtDay(t)) + '</p><h1>Hoje</h1></div>'
     + '<button class="ibtn" data-data-open aria-label="Os teus dados" title="Os teus dados">' + I('user', 20) + (backupDue() ? '<span class="dot"></span>' : '') + '</button></div>';
   if (backupDue()) h += '<div class="note" style="display:flex;align-items:center;gap:10px">' + I('clock') + '<span style="flex:1">' + (lastBackup() ? 'Já passou uma semana desde a última cópia.' : 'Ainda não fizeste nenhuma cópia de segurança.') + '</span><button class="chip" data-data-open>Fazer</button></div>';
-  h += gameHtml();
+  h += tripNowHtml() + gameHtml();
   outs.forEach((plan, i) => { h += outfitCard(plan, i, outs.length); });
   wxAuto(); const n = wxNow();
   h += '<button class="bigbtn" data-prop-open>' + I('sparkles', 22) + (outs.length ? 'Propor outro fit' : 'Propor fits para hoje') + '<small>' + I(wxIcon(n), 15) + '</small><small style="margin-left:-6px">' + esc(wxShort(n)) + '</small></button>';
   h += '<div class="btnrow">' + buildBtn() + (outs.length ? '<button class="btn" data-add-outfit>' + I('layers') + 'Juntar outfit</button>' : '') + '</div>';
+  h += tripCardHtml();
   // foto ou vídeo do dia e o diário, num bloco que abre e fecha
   const open = !!S.upOpen;
   h += '<section class="card tight" style="gap:12px' + (open ? ';padding-bottom:14px' : '') + '"><button class="disc" data-up-toggle aria-expanded="' + open + '">' + I('camera') + 'Foto do dia' + (S.uploads.length ? '<span class="eyebrow" style="margin-left:6px">' + S.uploads.length + '</span>' : '') + I('chev') + '</button>';
@@ -995,6 +1014,7 @@ function viewToday() {
 }
 
 function tileSub(p) {
+  const tp = tripPool(); if (tp && tp.has(p.id)) return '<span class="sub">' + I('suitcase', 12) + ' Na mala</span>';
   const s = sinceLast(p), n = wearsOf(p.id).length;
   if (s === null) return '<span class="sub cold">Nunca usada</span>';
   return '<span class="sub' + (s >= 30 ? ' cold' : '') + '">' + (s === 0 ? 'Usada hoje' : 'Usada ' + ago(s)) + ' · ' + n + '×</span>';
@@ -1347,8 +1367,11 @@ const WX = { data: null, busy: false, err: '', tried: 0 };
 try { const w = JSON.parse(pref('wx') || 'null'); if (w && w.day) WX.data = w; } catch (e) {}
 const SEASON = [12, 13, 15, 17, 20, 24, 27, 27, 24, 20, 15, 12]; // sensação típica por mês, para quando não há previsão
 const MANUAL = { frio: 8, fresco: 14, ameno: 19, quente: 26 };
-const wxLoc = () => { try { return JSON.parse(pref('loc') || 'null'); } catch (e) { return null; } };
-const wxToday = () => (WX.data && WX.data.day === today() ? WX.data : null);
+const homeLoc = () => { try { return JSON.parse(pref('loc') || 'null'); } catch (e) { return null; } };
+// em viagem, o tempo é o do destino
+const wxLoc = () => { const tr = activeTrip(); return tr && tr.place && tr.place.lat != null ? { lat: tr.place.lat, lon: tr.place.lon } : homeLoc(); };
+const locKey = (l) => (l ? l.lat + ',' + l.lon : '');
+const wxToday = () => (WX.data && WX.data.day === today() && (WX.data.loc || locKey(homeLoc())) === locKey(wxLoc()) ? WX.data : null);
 function wxNow() { // what the proposals dress for
   const m = pref('wxmanual');
   if (m && MANUAL[m]) return { feel: MANUAL[m], rain: false, wind: 0, src: 'manual', manual: m };
@@ -1366,7 +1389,7 @@ async function wxFetch() {
     const res = await fetch(url); if (!res.ok) throw new Error('http');
     const d = (await res.json()).daily, v = (k) => { const x = d[k] && d[k][0]; return typeof x === 'number' ? x : null; };
     const tmax = v('temperature_2m_max'), tmin = v('temperature_2m_min'); if (tmax === null || tmin === null) throw new Error('data');
-    WX.data = { day: today(), at: Date.now(), tmax, tmin, amax: v('apparent_temperature_max') ?? tmax, amin: v('apparent_temperature_min') ?? tmin, pp: v('precipitation_probability_max') || 0, psum: v('precipitation_sum') || 0, code: v('weather_code') || 0, wind: v('wind_speed_10m_max') || 0 };
+    WX.data = { day: today(), loc: locKey(loc), at: Date.now(), tmax, tmin, amax: v('apparent_temperature_max') ?? tmax, amin: v('apparent_temperature_min') ?? tmin, pp: v('precipitation_probability_max') || 0, psum: v('precipitation_sum') || 0, code: v('weather_code') || 0, wind: v('wind_speed_10m_max') || 0 };
     pref('wx', JSON.stringify(WX.data));
   } catch (e) { WX.err = 'Não consegui ir buscar a previsão. Verifica a ligação.'; }
   WX.busy = false; render();
@@ -1391,11 +1414,213 @@ function wxHtml() {
   else if (n.src === 'manual') line = 'Dia <strong>' + n.manual + '</strong> (escolhido por ti, ≈ ' + n.feel + ' °C)';
   else line = 'Sem previsão: a contar com <strong>≈ ' + n.feel + ' °C</strong>, o normal para esta altura do ano.';
   let h = '<div class="wx"><p style="display:flex;gap:8px;align-items:flex-start">' + I(wxIcon(n), 20) + '<span>' + line + '</span></p><div class="chips" role="group" aria-label="Tempo">'
-    + '<button class="chip" data-wx-locate' + (WX.busy ? ' disabled' : '') + ' aria-pressed="' + (n.src === 'live') + '">' + I('pin', 15) + (WX.busy ? 'A ver o tempo…' : wxLoc() ? 'Previsão local' : 'Usar a minha localização') + '</button>'
+    + '<button class="chip" data-wx-locate' + (WX.busy ? ' disabled' : '') + ' aria-pressed="' + (n.src === 'live') + '">' + I('pin', 15) + (WX.busy ? 'A ver o tempo…' : activeTrip() ? 'Tempo em ' + esc(activeTrip().place.name) : wxLoc() ? 'Previsão local' : 'Usar a minha localização') + '</button>'
     + Object.keys(MANUAL).map((k) => '<button class="chip" data-wx-manual="' + k + '" aria-pressed="' + (n.manual === k) + '">' + k[0].toUpperCase() + k.slice(1) + '</button>').join('') + '</div>';
   if (WX.err) h += '<p class="status err" role="status">' + esc(WX.err) + '</p>';
   return h + '</div>';
 }
+
+// ---------- viagens: a mala e, durante a viagem, propostas só com o que vai nela ----------
+// doc «trips»: { place: {name, country, lat, lon}, start, end, train, packed: [ids], ok: [ids e 'x:meias'/'x:roupa'],
+//               plan: [{date, kind, ids}], wx: {data: {feel, rain, wind, tmin, tmax, code}}, status: 'aberta' | 'desfeita' }
+const TEE_SUBS = ['tee', 'shirt'];
+const TRIP_TEES = 7; // mais de 7 dias: conta-se com lavar roupa a meio
+const tripDays = (tr) => { const out = []; if (!tr || !tr.start || !tr.end || tr.end < tr.start) return out; for (let d = tr.start; d <= tr.end && out.length < 60; d = addDays(d, 1)) out.push(d); return out; };
+const tripOpen = (tr) => !!tr && tr.status !== 'desfeita';
+const tripById = (id) => S.trips.find((t) => t.id === id) || null;
+const tripPlace = (tr) => (tr && tr.place && tr.place.name) || 'fora';
+function activeTrip() { const t = today(); return S.trips.filter((tr) => tripOpen(tr) && tr.start <= t && t <= tr.end && (tr.packed || []).length).sort((a, b) => b.start.localeCompare(a.start))[0] || null; }
+function upcomingTrip() { const t = today(); return S.trips.filter((tr) => tripOpen(tr) && tr.start > t).sort((a, b) => a.start.localeCompare(b.start))[0] || null; }
+function finishedTrip() { const t = today(); return S.trips.filter((tr) => tripOpen(tr) && tr.end < t).sort((a, b) => b.end.localeCompare(a.end))[0] || null; }
+const tripPool = () => { const tr = activeTrip(); return tr ? new Set(tr.packed) : null; };
+const tripExtras = (tr) => { const n = tripDays(tr).length; return n ? [['x:meias', 'Meias', Math.min(n, TRIP_TEES) + 1 + ' pares'], ['x:roupa', 'Roupa interior', Math.min(n, TRIP_TEES) + 1 + ' peças']] : []; };
+function tripUsed(tr) { const used = new Set(); S.days.filter((d) => d.worn && d.date >= tr.start && d.date <= tr.end).forEach((d) => (d.pieces || []).forEach((id) => used.add(id))); return used; }
+const dayWx = (tr, d) => { const w = tr.wx && tr.wx[d]; return w ? { feel: w.feel, rain: !!w.rain, wind: w.wind || 0, src: 'live' } : { feel: SEASON[parse(d).getMonth()], rain: false, wind: 0, src: 'season' }; };
+
+async function tripGeo(q) { // procura o sítio (Open-Meteo, grátis)
+  const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=pt&format=json&name=' + encodeURIComponent(q));
+  if (!r.ok) throw new Error('http');
+  return ((await r.json()).results || []).map((x) => ({ name: x.name, country: x.country || '', region: x.admin1 || '', lat: Math.round(x.latitude * 100) / 100, lon: Math.round(x.longitude * 100) / 100 }));
+}
+async function tripWx(tr) { // previsão para os dias da viagem que estão até 15 dias à frente; os outros ficam com o normal da época
+  const out = {}, t = today();
+  if (!tr.place || tr.place.lat == null || tr.end < t || diffDays(t, tr.start) > 15) return out;
+  const s = tr.start < t ? t : tr.start, e = diffDays(t, tr.end) > 15 ? addDays(t, 15) : tr.end;
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + tr.place.lat + '&longitude=' + tr.place.lon + '&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,weather_code,wind_speed_10m_max&timezone=auto&start_date=' + s + '&end_date=' + e);
+    if (!r.ok) return out;
+    const d = (await r.json()).daily || {};
+    (d.time || []).forEach((day, i) => {
+      const g = (k) => (d[k] && typeof d[k][i] === 'number' ? d[k][i] : null);
+      const tmax = g('temperature_2m_max'), tmin = g('temperature_2m_min'); if (tmax === null || tmin === null) return;
+      const amax = g('apparent_temperature_max') ?? tmax, amin = g('apparent_temperature_min') ?? tmin;
+      out[day] = { feel: Math.round((0.6 * amax + 0.4 * amin) * 10) / 10, rain: (g('precipitation_probability_max') || 0) >= 50 || (g('precipitation_sum') || 0) >= 1, wind: g('wind_speed_10m_max') || 0, tmin, tmax, code: g('weather_code') || 0 };
+    });
+  } catch (e) {}
+  return out;
+}
+// a mala: um fit por dia, com tempo do destino, a repetir calças/calçado/casacos e com uma t-shirt ou camisa por dia (até 7);
+// depois os jogos do Porto durante a viagem e os treinos. A mala é a soma de tudo.
+function planTrip(tr) {
+  const days = tripDays(tr), N = days.length;
+  const P = { packed: new Set(), usedTops: new Set(), prevKeys: new Set(), topsFree: true };
+  const plan = [];
+  const take = (x, d, k) => { x.ids.forEach((id) => { P.packed.add(id); const p = pieceById(id); if (p && k === 'normal' && TEE_SUBS.includes(subOf(p))) P.usedTops.add(id); }); P.prevKeys.add(x.key); plan.push({ date: d, kind: k, ids: x.ids }); };
+  const casual = new Set(S.pieces.filter(isCasual).map((p) => p.id));
+  days.forEach((d) => { P.topsFree = P.usedTops.size < Math.min(N, TRIP_TEES); const x = proposals({ pool: casual, wx: dayWx(tr, d), kind: 'normal', plan: P }).list[0]; if (x) take(x, d, 'normal'); });
+  const porto = new Set(S.pieces.filter(isPorto).map((p) => p.id));
+  S.games.filter((g) => g.date >= tr.start && g.date <= tr.end && g.going !== false).forEach((g) => { P.topsFree = true; const x = proposals({ pool: porto, wx: dayWx(tr, g.date), kind: 'jogo', plan: P }).list[0]; if (x) take(x, g.date, 'jogo'); });
+  const nt = Math.max(0, Math.min(N, tr.train || 0)), tp = new Set(S.pieces.filter((p) => isTreino(p) || isCasual(p)).map((p) => p.id));
+  for (let i = 0; i < nt; i++) { const d = days[Math.min(N - 1, Math.round((i + 0.5) * N / nt - 0.5))]; P.topsFree = true; const x = proposals({ pool: tp, wx: dayWx(tr, d), kind: 'treino', plan: P }).list[0]; if (x) take(x, d, 'treino'); }
+  return { packed: [...P.packed], plan: plan.sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
+// ---- cartões em Hoje ----
+function tripNowHtml() { // em viagem: por cima de tudo
+  const tr = activeTrip(); if (!tr) return '';
+  const days = tripDays(tr), i = days.indexOf(today()) + 1;
+  return '<section class="card tight" style="gap:10px"><div class="sec"><h2>' + I('suitcase', 20) + 'Em viagem · ' + esc(tripPlace(tr)) + '</h2></div>'
+    + '<p class="status">Dia ' + i + ' de ' + days.length + '. As propostas usam só as ' + (tr.packed || []).length + ' peças da mala e o tempo de ' + esc(tripPlace(tr)) + '.</p>'
+    + '<button class="btn" data-tr-open="' + esc(tr.id) + '">' + I('suitcase') + 'Ver a mala</button></section>';
+}
+function tripCardHtml() { // viagem marcada, viagem acabada (desfazer a mala) ou o botão para marcar uma
+  let h = '';
+  const f = finishedTrip();
+  if (f) {
+    const used = tripUsed(f), pk = (f.packed || []).map(pieceById).filter(Boolean), nu = pk.filter((p) => !used.has(p.id));
+    h += '<section class="card tight" style="gap:10px"><div class="sec"><h2>' + I('suitcase', 20) + 'Voltaste de ' + esc(tripPlace(f)) + '?</h2></div>'
+      + '<p class="status">Usaste ' + pk.filter((p) => used.has(p.id)).length + ' de ' + pk.length + ' peças da mala.' + (nu.length ? ' Não usaste: ' + esc(nu.map((p) => p.name).join(', ')) + '.' : '') + '</p>'
+      + '<div class="btnrow"><button class="btn" data-tr-open="' + esc(f.id) + '">Ver</button><button class="btn primary" data-tr-unpack="' + esc(f.id) + '" style="flex:1">' + I('check') + 'Desfazer a mala</button></div></section>';
+  }
+  const u = !activeTrip() && upcomingTrip();
+  if (u) {
+    const n = diffDays(today(), u.start), pk = (u.packed || []).length, ok = (u.ok || []).filter((id) => id.startsWith('x:') || (u.packed || []).includes(id)).length, tot = pk + tripExtras(u).length;
+    h += '<section class="card tight" style="gap:10px"><div class="sec"><h2>' + I('suitcase', 20) + 'Viagem a ' + esc(tripPlace(u)) + '</h2><span class="badge' + (ok === tot && tot ? ' ok' : '') + '">' + ok + '/' + tot + ' na mala</span></div>'
+      + '<p class="status">' + esc(fmtShort(u.start)) + ' – ' + esc(fmtShort(u.end)) + ' · ' + (n === 1 ? 'é amanhã' : 'daqui a ' + n + ' dias') + '</p>'
+      + '<button class="btn" data-tr-open="' + esc(u.id) + '">' + I('suitcase') + 'Fazer a mala</button></section>';
+  }
+  return h + '<div class="chips"><button class="chip" data-tr-new>' + I('suitcase', 15) + 'Vou viajar</button></div>';
+}
+
+// ---- a folha da viagem ----
+function tripFormHtml(T) {
+  const pl = T.place;
+  let h = '<label class="field" for="tr-q">Para onde vais?<span style="display:flex;gap:8px"><input type="text" id="tr-q" value="' + esc(T.q || '') + '" placeholder="Ex.: Madrid" autocomplete="off" style="flex:1"><button class="btn" data-tr-geo aria-label="Procurar">' + I('search') + '</button></span></label>';
+  if (T.results && T.results.length) h += '<div class="chips" role="group" aria-label="Escolhe o sítio">' + T.results.map((r, i) => '<button class="chip" data-tr-place="' + i + '" aria-pressed="' + (!!pl && pl.lat === r.lat && pl.lon === r.lon) + '">' + esc(r.name + (r.region && r.region !== r.name ? ', ' + r.region : '') + (r.country ? ' · ' + r.country : '')) + '</button>').join('') + '</div>';
+  else if (pl) h += '<p class="status" style="display:flex;gap:6px;align-items:center">' + I('pin', 15) + esc(pl.name + (pl.country ? ', ' + pl.country : '')) + '</p>';
+  h += '<div style="display:flex;gap:10px"><label class="field" for="tr-start" style="flex:1">Ida<input type="date" id="tr-start" value="' + esc(T.start || '') + '"></label><label class="field" for="tr-end" style="flex:1">Volta<input type="date" id="tr-end" value="' + esc(T.end || '') + '"></label></div>'
+    + '<div class="toolbar"><span style="font-size:14px;font-weight:500">Treinos na viagem</span><span style="display:flex;align-items:center;gap:10px"><button class="chip" data-tr-train="-1" aria-label="Menos um treino">−</button><b style="min-width:1.2em;text-align:center">' + (T.train || 0) + '</b><button class="chip" data-tr-train="1" aria-label="Mais um treino">+</button></span></div>';
+  if (T.msg) h += '<p class="status err" role="status">' + esc(T.msg) + '</p>';
+  h += '<button class="btn primary" data-tr-make' + (T.busy ? ' disabled' : '') + '>' + I('sparkles') + (T.busy ? 'A preparar a mala…' : T.id ? 'Guardar e propor a mala outra vez' : 'Preparar a mala') + '</button>';
+  if (T.id) h += '<button class="btn" data-tr-formcancel>Cancelar</button>';
+  return h;
+}
+function tripViewHtml(T, tr) {
+  const days = tripDays(tr), N = days.length, packed = new Set(tr.packed || []), ok = new Set(tr.ok || []), t = today();
+  let h = '<p class="status">' + esc(fmtShort(tr.start)) + ' – ' + esc(fmtShort(tr.end)) + ' · ' + N + (N === 1 ? ' dia' : ' dias') + (tr.train ? ' · ' + tr.train + (tr.train === 1 ? ' treino' : ' treinos') : '') + '</p>';
+  const anySeason = days.some((d) => !(tr.wx && tr.wx[d]));
+  h += '<div class="trwx" aria-label="Tempo">' + days.map((d) => { const w = tr.wx && tr.wx[d], dw = dayWx(tr, d), ic = w ? (w.rain ? 'rain' : w.code >= 3 ? 'cloud' : 'sun') : 'clock'; return '<span><small>' + WEEK[parse(d).getDay()].slice(0, 3) + ' ' + parse(d).getDate() + '</small>' + I(ic, 16) + '<b>' + (w ? '' : '≈') + Math.round(dw.feel) + '°</b></span>'; }).join('') + '</div>';
+  if (anySeason) h += '<p class="status" style="font-size:12.5px">≈ = sem previsão ainda (conta o normal da época). A previsão entra quando faltarem menos de 16 dias: toca em «Propor a mala outra vez».</p>';
+  if (N > TRIP_TEES) h += '<p class="note">Mais de ' + TRIP_TEES + ' dias: a mala leva t-shirts e camisas para ' + TRIP_TEES + ' dias e conta com lavar roupa a meio.</p>';
+  // a mala
+  const ps = [...packed].map(pieceById).filter(Boolean).sort((a, b) => SUB_ORDER.indexOf(subOf(a)) - SUB_ORDER.indexOf(subOf(b))), ex = tripExtras(tr);
+  const nOk = ps.filter((p) => ok.has(p.id)).length + ex.filter((x) => ok.has(x[0])).length, tot = ps.length + ex.length;
+  h += '<div class="sec" style="margin-top:6px"><h3 style="margin:0">A mala</h3><span class="badge' + (nOk === tot && tot ? ' ok' : '') + '">' + nOk + '/' + tot + ' arrumadas</span></div><div class="bag">';
+  let lastG = '';
+  ps.forEach((p) => {
+    const g = subInfo(subOf(p)).label; if (g !== lastG) { h += '<h4>' + esc(g) + '</h4>'; lastG = g; }
+    const on = ok.has(p.id);
+    h += '<div class="bagi' + (on ? ' ok' : '') + '"><button class="bagck" data-tr-ok="' + esc(p.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Tirar a marca de' : 'Marcar') + ' ' + esc(p.name) + '">' + I('check', 16) + '</button><img src="' + pieceSrc(p) + '" alt=""><span>' + esc(p.name) + '</span><button class="ibtn" data-tr-rm="' + esc(p.id) + '" aria-label="Tirar ' + esc(p.name) + ' da mala" title="Tirar da mala">' + I('x') + '</button></div>';
+  });
+  if (ex.length) h += '<h4>Outros</h4>' + ex.map(([id, name, qty]) => { const on = ok.has(id); return '<div class="bagi' + (on ? ' ok' : '') + '"><button class="bagck" data-tr-ok="' + id + '" aria-pressed="' + on + '" aria-label="Marcar ' + name + '">' + I('check', 16) + '</button><span class="ph">' + I(id === 'x:meias' ? 'layers' : 'shirt', 18) + '</span><span>' + name + ' · ' + qty + '</span></div>'; }).join('');
+  h += '</div>';
+  if (T.adding) {
+    const rest = S.pieces.filter((p) => !packed.has(p.id)).sort((a, b) => SUB_ORDER.indexOf(subOf(a)) - SUB_ORDER.indexOf(subOf(b)));
+    h += '<p class="status" style="font-size:13px">Toca numa peça para a pôr na mala.</p><div class="withrow" role="group" aria-label="Peças para juntar">' + rest.map((p) => '<button data-tr-add="' + esc(p.id) + '" title="' + esc(p.name) + '" aria-label="Pôr ' + esc(p.name) + ' na mala"><img src="' + pieceSrc(p) + '" alt=""></button>').join('') + '</div>'
+      + '<button class="chip" data-tr-addopen style="align-self:flex-start">' + I('check', 14) + 'Já está</button>';
+  } else h += '<button class="chip" data-tr-addopen style="align-self:flex-start">' + I('plus', 14) + 'Pôr outra peça na mala</button>';
+  // um fit possível por dia (só com o que continua na mala)
+  const plan = (tr.plan || []).filter((e) => (e.ids || []).every((id) => packed.has(id) && pieceById(id)));
+  if (plan.length) {
+    h += '<h3 style="margin:8px 0 0">Dá para isto</h3><p class="status" style="font-size:13px">Um fit possível por dia. Na viagem, o Hoje propõe fits todos os dias só com o que está na mala.</p>'
+      + '<div class="trplan">' + plan.map((e) => '<div class="trday"><small>' + (e.kind !== 'normal' ? I(KIND_IC[e.kind], 12) + ' ' : '') + WEEK[parse(e.date).getDay()].slice(0, 3) + ' ' + parse(e.date).getDate() + '</small>' + dressedHtml(e.ids, 96, false, []) + '</div>').join('') + '</div>';
+  }
+  h += '<div class="stack" style="gap:8px;margin-top:6px"><button class="btn" data-tr-replan' + (T.busy ? ' disabled' : '') + '>' + I('refresh') + (T.busy ? 'A preparar…' : 'Propor a mala outra vez') + '</button>'
+    + '<button class="btn" data-tr-edit>' + I('edit') + 'Mudar destino, datas ou treinos</button>'
+    + (tr.end < t ? '<button class="btn primary" data-tr-unpack="' + esc(tr.id) + '">' + I('check') + 'Desfazer a mala</button>' : '')
+    + (T.confirmDel ? '<div class="note" style="display:flex;flex-direction:column;gap:10px"><span>Apagar esta viagem? Os dias que já registaste não mudam.</span><div class="btnrow"><button class="btn" data-tr-delno>Cancelar</button><button class="btn" data-tr-delok style="background:var(--new-ink);color:#fff;border-color:var(--new-ink)">' + I('trash') + 'Apagar</button></div></div>'
+      : '<button class="chip" data-tr-del style="align-self:center">' + I('trash', 14) + 'Apagar viagem</button>') + '</div>';
+  if (T.msg) h += '<p class="status err" role="status">' + esc(T.msg) + '</p>';
+  return h;
+}
+function tripSheetHtml() {
+  const T = S.tripSheet, tr = T.id ? tripById(T.id) : null, form = !tr || T.form;
+  const title = tr ? 'Viagem a ' + tripPlace(tr) : 'Nova viagem';
+  return '<div class="sheet-wrap"><button class="scrim" data-tr-close aria-label="Fechar"></button><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tr-h">'
+    + '<div class="sheet-head"><h2 id="tr-h" style="display:flex;gap:8px;align-items:center">' + I('suitcase', 22) + esc(title) + '</h2><button class="x" data-tr-close aria-label="Fechar">' + I('x') + '</button></div>'
+    + '<div class="stack">' + (form ? tripFormHtml(T) : tripViewHtml(T, tr)) + '</div></section></div>';
+}
+function tripKeep() { const T = S.tripSheet; if (!T) return; const g = (id) => { const e = document.getElementById(id); return e ? e.value : null; }; const q = g('tr-q'), a = g('tr-start'), b = g('tr-end'); if (q !== null) { if (T.place && q.trim() !== T.q) T.place = null; T.q = q.trim(); } if (a !== null) T.start = a; if (b !== null) T.end = b; }
+function openTrip(id) {
+  const tr = id ? tripById(id) : null;
+  S.open = null; S.builder = null;
+  S.tripSheet = tr ? { id: tr.id } : { id: null, form: true, q: '', start: addDays(today(), 1), end: addDays(today(), 3), train: 0 };
+  renderSheet();
+}
+async function tripMake() { // cria ou muda a viagem e propõe a mala
+  tripKeep(); const T = S.tripSheet; if (!T || T.busy || !db) return;
+  T.msg = '';
+  if (!T.start || !T.end) { T.msg = 'Escolhe a data de ida e a de volta.'; renderSheet(); return; }
+  if (T.end < T.start) { T.msg = 'A volta tem de ser depois da ida.'; renderSheet(); return; }
+  if (diffDays(T.start, T.end) > 59) { T.msg = 'No máximo 60 dias.'; renderSheet(); return; }
+  T.busy = true; renderSheet();
+  try {
+    if (!T.place) {
+      if (!T.q) throw new Error('Escreve para onde vais.');
+      const rs = await tripGeo(T.q); if (!rs.length) throw new Error('Não encontrei «' + T.q + '». Experimenta o nome da cidade.');
+      T.place = rs[0];
+    }
+    const tr = Object.assign({}, T.id ? tripById(T.id) : {}, { place: { name: T.place.name, country: T.place.country || '', lat: T.place.lat, lon: T.place.lon }, start: T.start, end: T.end, train: T.train || 0, status: 'aberta' });
+    tr.wx = await tripWx(tr);
+    const pl = planTrip(tr);
+    if (!pl.packed.length) throw new Error('Não consegui montar fits: falta-me uma parte de cima, umas calças ou um calçado no armário casual.');
+    const data = { place: tr.place, start: tr.start, end: tr.end, train: tr.train, packed: pl.packed, plan: pl.plan, wx: tr.wx, ok: (tr.ok || []).filter((id) => id.startsWith('x:') || pl.packed.includes(id)), status: 'aberta', createdAt: tr.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+    if (T.id) await db.doc('trips/' + T.id).set(data); else { const ref = await db.collection('trips').add(data); T.id = ref.id; }
+    T.form = false; T.results = null; toast('Mala proposta: ' + pl.packed.length + ' peças para ' + tripDays(tr).length + (tripDays(tr).length === 1 ? ' dia.' : ' dias.'));
+  } catch (e) { T.msg = e && e.message && !/^http|fetch/i.test(e.message) ? e.message : 'Sem ligação: não consegui procurar o destino ou a previsão.'; }
+  T.busy = false; if (S.tripSheet) renderSheet(); render();
+}
+function tripPatch(id, patch) { const tr = tripById(id); if (!tr || !db) return; Object.assign(tr, patch); renderSheet(); render(); db.doc('trips/' + id).update(patch).catch(() => {}); }
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.hasAttribute('data-tr-new')) { openTrip(null); return; }
+  if (t.dataset.trOpen) { openTrip(t.dataset.trOpen); return; }
+  if (t.dataset.trUnpack) { const tr = tripById(t.dataset.trUnpack); if (!tr) return; const n = tripUsed(tr), pk = tr.packed || []; S.tripSheet = null; tripPatch(tr.id, { status: 'desfeita', closedAt: new Date().toISOString() }); toast('Mala desfeita. Usaste ' + pk.filter((id) => n.has(id)).length + ' de ' + pk.length + ' peças.'); return; }
+  const T = S.tripSheet; if (!T) return;
+  if (t.hasAttribute('data-tr-close')) { S.tripSheet = null; renderSheet(); return; }
+  if (t.hasAttribute('data-tr-geo')) {
+    tripKeep(); if (!T.q) { T.msg = 'Escreve para onde vais.'; renderSheet(); return; }
+    T.msg = ''; T.busy = true; renderSheet();
+    tripGeo(T.q).then((rs) => { T.results = rs; T.place = rs[0] || null; if (!rs.length) T.msg = 'Não encontrei «' + T.q + '».'; }).catch(() => { T.msg = 'Sem ligação: não consegui procurar o destino.'; }).finally(() => { T.busy = false; renderSheet(); });
+    return;
+  }
+  if (t.dataset.trPlace) { tripKeep(); T.place = (T.results || [])[Number(t.dataset.trPlace)] || null; renderSheet(); return; }
+  if (t.dataset.trTrain) { tripKeep(); T.train = Math.max(0, Math.min(30, (T.train || 0) + Number(t.dataset.trTrain))); renderSheet(); return; }
+  if (t.hasAttribute('data-tr-make')) { tripMake(); return; }
+  const tr = T.id && tripById(T.id);
+  if (t.hasAttribute('data-tr-formcancel')) { T.form = false; T.msg = ''; renderSheet(); return; }
+  if (!tr) return;
+  if (t.hasAttribute('data-tr-edit')) { Object.assign(T, { form: true, q: tr.place ? tr.place.name : '', place: tr.place || null, results: null, start: tr.start, end: tr.end, train: tr.train || 0, msg: '' }); renderSheet(); return; }
+  if (t.hasAttribute('data-tr-replan')) { Object.assign(T, { q: tr.place ? tr.place.name : '', place: tr.place || null, start: tr.start, end: tr.end, train: tr.train || 0 }); tripMake(); return; }
+  if (t.dataset.trOk) { const id = t.dataset.trOk, ok = new Set(tr.ok || []); if (ok.has(id)) ok.delete(id); else ok.add(id); tripPatch(tr.id, { ok: [...ok] }); return; }
+  if (t.dataset.trRm) { const id = t.dataset.trRm; tripPatch(tr.id, { packed: (tr.packed || []).filter((x) => x !== id), ok: (tr.ok || []).filter((x) => x !== id) }); return; }
+  if (t.dataset.trAdd) { const id = t.dataset.trAdd; if (!(tr.packed || []).includes(id)) tripPatch(tr.id, { packed: (tr.packed || []).concat(id) }); return; }
+  if (t.hasAttribute('data-tr-addopen')) { T.adding = !T.adding; renderSheet(); return; }
+  if (t.hasAttribute('data-tr-del')) { T.confirmDel = true; renderSheet(); return; }
+  if (t.hasAttribute('data-tr-delno')) { T.confirmDel = false; renderSheet(); return; }
+  if (t.hasAttribute('data-tr-delok')) { const id = tr.id; S.tripSheet = null; renderSheet(); if (db) db.doc('trips/' + id).delete().then(() => { toast('Viagem apagada.'); render(); }).catch(() => {}); return; }
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target && ev.target.id === 'tr-q') { ev.preventDefault(); const b = document.querySelector('[data-tr-geo]'); if (b) b.click(); } });
 
 // ---------- daily top 3 ----------
 let toastT = 0;
@@ -1502,7 +1727,7 @@ const accKind = (p) => { const ty = (p.design && p.design.type) || ''; const n =
 const hatAns = () => pref('hat') === 'sim' ? 'sim' : 'nao';
 const setHat = (v) => pref('hat', v);
 const isHead = (p) => !!p && groupOf(p) === 'acc' && accKind(p) === 'cabeca';
-const withAllowed = (p) => !!p && !p.removed && bAllowed(p, S.kind);
+const withAllowed = (p) => { const pool = tripPool(); return !!p && !p.removed && bAllowed(p, S.kind) && (!pool || pool.has(p.id)); };
 function focusPieces() { return (S.withPieces || []).map((id) => S.pieces.find((x) => x.id === id)).filter(withAllowed); }
 function toggleWith(id) { // same slots as a fit: one casaco, one of each top type, one bottom, one calçado, one accessory of each kind
   const p = S.pieces.find((x) => x.id === id); if (!p) return;
@@ -1512,21 +1737,25 @@ function toggleWith(id) { // same slots as a fit: one casaco, one of each top ty
   S.withPieces = focusPieces().filter((q) => g === 'acc' ? groupOf(q) !== 'acc' || accKind(q) !== accKind(p) : groupOf(q) === 'acc' ? true : g === 'top' || sub === 'outer' ? subOf(q) !== sub : groupOf(q) !== g || subOf(q) === 'outer').map((q) => q.id).concat(id);
 }
 const focusLabel = (fs) => fs.length > 2 ? fs.length + ' peças escolhidas' : fs.map((p) => '«' + p.name + '»').join(' e ');
-function proposals() {
-  const wx = wxNow(), skips = propSkips(), focus = focusPieces(), fOf = (test) => focus.find(test) || null;
+// opt (para planear uma viagem): { pool: Set de ids, wx, kind, plan: { packed, usedTops, prevKeys, topsFree } }
+// sem opt, em viagem, o pool é a mala
+function proposals(opt) {
+  const pool = opt ? opt.pool : tripPool();
+  const wx = (opt && opt.wx) || wxNow(), skips = opt ? [] : propSkips(), focus = opt ? [] : focusPieces(), fOf = (test) => focus.find(test) || null;
   const fShoe = fOf((p) => subOf(p) === 'shoe'), fBottom = fOf((p) => groupOf(p) === 'bottom'), fOuter = fOf((p) => subOf(p) === 'outer'), fTops = focus.filter((p) => ['tee', 'shirt', 'sweater'].includes(subOf(p)));
-  const minIdx = minStyle(), kind = S.kind, game = kind === 'jogo' ? gameToday() : null;
-  const key = [hatAns(), minIdx, kind, game ? game.time : '', focus.map((p) => p.id).join(), today(), wx.feel, wx.rain, wx.wind >= 30, skips.join(), S.pieces.map((p) => p.id + (p.color || '') + (p.tags || []).join() + (p.warm || '') + (p.opens || '') + (p.design ? p.design.pattern + p.design.texture : '')).join(), S.days.map((d) => d.id + (d.pieces || []).length).join(), S.fits.map((f) => f.id + f.status + f.rating).join()].join('#');
-  if (propCache.key === key) return propCache.res;
+  const minIdx = opt ? 0 : minStyle(), kind = (opt && opt.kind) || S.kind, game = kind === 'jogo' && !opt ? gameToday() : null;
+  const key = [pool ? [...pool].sort().join() : '', hatAns(), minIdx, kind, game ? game.time : '', focus.map((p) => p.id).join(), today(), wx.feel, wx.rain, wx.wind >= 30, skips.join(), S.pieces.map((p) => p.id + (p.color || '') + (p.tags || []).join() + (p.warm || '') + (p.opens || '') + (p.design ? p.design.pattern + p.design.texture : '')).join(), S.days.map((d) => d.id + (d.pieces || []).length).join(), S.fits.map((f) => f.id + f.status + f.rating).join()].join('#');
+  if (!opt && propCache.key === key) return propCache.res;
+  const keep = (r) => { if (!opt) propCache = { key, res: r }; return r; };
   // tipo de outfit: a roupa de treino só entra nos de treino; nos de jogo, a do Porto ocupa a sua vaga sempre que exista
   // casual: só o que é casual · treino: roupa de treino (e casual para o que faltar) · jogo: SÓ o que tem a bola (mais exceções escolhidas à mão)
   const fIds = new Set(focus.map((p) => p.id));
-  const base = S.pieces.filter((p) => kind === 'treino' ? isTreino(p) || isCasual(p) : kind === 'jogo' ? isPorto(p) || fIds.has(p.id) : isCasual(p) || fIds.has(p.id)), want = kind === 'treino' ? isTreino : kind === 'jogo' ? isPorto : null;
+  const base = S.pieces.filter((p) => (!pool || pool.has(p.id)) && (kind === 'treino' ? isTreino(p) || isCasual(p) : kind === 'jogo' ? isPorto(p) || fIds.has(p.id) : isCasual(p) || fIds.has(p.id))), want = kind === 'treino' ? isTreino : kind === 'jogo' ? isPorto : null;
   const res0 = { wx, list: [], kind };
-  if (kind === 'treino' && !S.pieces.some(isTreino)) { res0.empty = 'treino'; propCache = { key, res: res0 }; return res0; }
+  if (kind === 'treino' && !base.some(isTreino)) { res0.empty = 'treino'; return keep(res0); }
   if (kind === 'jogo') {
     const has = (test) => base.some(test), miss = [!has((p) => ['tee', 'shirt', 'sweater'].includes(subOf(p))) && 'parte de cima', !has((p) => groupOf(p) === 'bottom') && 'calças ou calções', !has((p) => subOf(p) === 'shoe') && 'calçado'].filter(Boolean);
-    if (miss.length) { res0.empty = 'jogo'; res0.missing = miss; propCache = { key, res: res0 }; return res0; }
+    if (miss.length) { res0.empty = 'jogo'; res0.missing = miss; return keep(res0); }
   }
   const slot = (list) => { if (!want) return list; const m = list.filter(want); return m.length ? m : list; };
   const by = (sub) => base.filter((p) => subOf(p) === sub);
@@ -1558,11 +1787,11 @@ function proposals() {
   const headPref = (p) => { const n = txtOf(p), g = ((p.design && p.design.type) || '') === 'gorro' || /gorro/.test(n); return T < 12 ? (g ? 1 : 0) : (g ? 0 : 1); };
   const fAcc = focus.filter((p) => groupOf(p) === 'acc'), fHead = fAcc.find((p) => accType(p) === 'cabeca') || null;
   // chapéus: o escolhido em «Afinar»; senão os do tipo de outfit (gorro só com frio, boné/chapéu sem frio); nos jogos vai sempre um do Porto, nos outros dias pode não ir nenhum
-  const headsAll = S.pieces.filter((p) => !p.removed && groupOf(p) === 'acc' && accType(p) === 'cabeca' && bAllowed(p, kind));
+  const headsAll = S.pieces.filter((p) => !p.removed && groupOf(p) === 'acc' && accType(p) === 'cabeca' && bAllowed(p, kind) && (!pool || pool.has(p.id)));
   const headsWx = headsAll.filter((p) => headPref(p) === 1), headsOk = headsWx.length ? headsWx : headsAll;
   const hat = fHead ? 'sim' : hatAns();
   const heads = fHead ? [fHead] : hat === 'sim' ? (headsOk.length ? headsOk : [null]) : [null]; // sem resposta ou «não»: sem chapéu
-  const accTypes = new Set(fAcc.map(accType).concat('cabeca')), fcpAcc = fAcc.filter((p) => p !== fHead).map((p) => p.id).concat(kind === 'jogo' ? S.pieces.filter((p) => groupOf(p) === 'acc' && isPorto(p)).sort((a, b) => (accType(a) === 'cabeca' && accType(b) === 'cabeca' ? headPref(b) - headPref(a) : 0) || accIdle(b) - accIdle(a)).filter((p) => !accTypes.has(accType(p)) && accTypes.add(accType(p))).map((p) => p.id) : []);
+  const accTypes = new Set(fAcc.map(accType).concat('cabeca')), fcpAcc = fAcc.filter((p) => p !== fHead).map((p) => p.id).concat(kind === 'jogo' ? S.pieces.filter((p) => groupOf(p) === 'acc' && isPorto(p) && (!pool || pool.has(p.id))).sort((a, b) => (accType(a) === 'cabeca' && accType(b) === 'cabeca' ? headPref(b) - headPref(a) : 0) || accIdle(b) - accIdle(a)).filter((p) => !accTypes.has(accType(p)) && accTypes.add(accType(p))).map((p) => p.id) : []);
   // what history says
   const t = today(), recent = new Set(), lastKeys = new Set(), pairW = new Map(), fitBy = new Map();
   worn().forEach((d) => { const n = diffDays(d.date, t); if (n >= 1 && n <= 2) (d.pieces || []).forEach((id) => recent.add(id)); if (n >= 1 && n <= 4) lastKeys.add(fitKey(d.pieces || [])); });
@@ -1601,6 +1830,11 @@ function proposals() {
     const ids = ps.map((p) => p.id).concat(head ? [head.id] : [], fcpAcc), k = fitKey(ids);
     const known = fitBy.get(k);
     if (skips.includes(k) || (known && known.status === 'rejeitada')) continue;
+    let pk = 0; // a planear a mala: repetir calças, calçado, casacos e camisolas; t-shirts e camisas novas até ao limite
+    if (opt && opt.plan) {
+      const P = opt.plan; if (P.prevKeys.has(k)) continue;
+      ps.concat(head ? [head] : []).forEach((p) => { const s = subOf(p); if (TEE_SUBS.includes(s)) pk += P.usedTops.has(p.id) ? (P.topsFree ? -1.6 : -0.2) : (P.topsFree ? 0 : -1); else pk += P.packed.has(p.id) ? 0.9 : -0.6; });
+    }
     if (kind === 'jogo') hm.score += 0.25 * ps.filter((p) => isPorto(p) || /^azul$|^branco$/.test(colorFam(p.color).fam)).length; // azul e branco
     // --- history ---
     let hist = 0;
@@ -1610,6 +1844,7 @@ function proposals() {
     if (known && known.status === 'gosto') hist += 0.3;
     tp.forEach((p) => { if (recent.has(p.id)) hist -= 0.4; });
     if (lastKeys.has(k)) hist -= 2;
+    hist += pk;
     const pa = head ? ps.concat(head) : ps, idl = pa.reduce((s, p) => s + idle.get(p.id), 0) / pa.length;
     cands.push({ ids, k, ps, wxs, hm, base: wxs + hm.score + hist, idl, known, W });
   }
@@ -1639,7 +1874,7 @@ function proposals() {
       x.notes = notes; x.ids = c.ids; x.key = c.k; x.known = c.known || null; x.style = c.hm;
     });
   }
-  propCache = { key, res }; return res;
+  return keep(res);
 }
 function propCard(x, i) {
   const ps = x.ids.map(pieceById).filter(Boolean);
@@ -1681,6 +1916,7 @@ function viewPropose() {
     const nP = S.pieces.filter(isPorto).length;
     list = '<div class="fcpz"><span class="pill">' + I('ball', 15) + 'Dia de jogo · só roupa do Porto</span>' + list + '</div>';
   }
+  const tp = tripPool(); if (tp) list = '<p class="note" style="display:flex;gap:8px;align-items:center">' + I('suitcase') + '<span>Em viagem: só o que está na mala (' + tp.size + ' peças).</span></p>' + list;
   return h + '<section class="stack" aria-label="Propostas">' + list + '</section>' + buildBtn();
 }
 async function useProposal(x) {
@@ -2125,6 +2361,7 @@ function renderSheet(force) {
     const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; dzDrawPhoto(); cutMount(); if (S.designer.useFree) frMount(); return;
   }
   el.dataset.mode = '';
+  if (S.tripSheet) { tripKeep(); el.hidden = false; el.dataset.mode = 'trip'; el.innerHTML = tripSheetHtml(); const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; return; }
   if (S.builder) { el.hidden = false; el.innerHTML = builderHtml(); const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; return; }
   const p = S.open && pieceById(S.open);
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
@@ -3568,7 +3805,7 @@ document.addEventListener('click', (ev) => {
   if (t.dataset.fitBase || t.dataset.bbase) { baseBuilder(t.dataset.fitBase || t.dataset.bbase); return; }
   if (t.dataset.pset) { const p = pieceById(S.open); if (!p) return; const patch = { [t.dataset.pset]: t.dataset.pval || '' }; Object.assign(p, patch); genCache.clear(); render(); if (db) db.doc('pieces/' + p.id).update(patch).catch(() => {}); return; }
   if (t.hasAttribute('data-show-top')) { S.showTop = true; render(); return; }
-  if (t.hasAttribute('data-wx-locate')) { pref('wxmanual', ''); if (wxLoc() && wxNow().src !== 'live') { WX.tried = 0; render(); wxFetch(); } else wxLocate(); return; }
+  if (t.hasAttribute('data-wx-locate')) { pref('wxmanual', ''); if (activeTrip()) { WX.tried = 0; render(); wxFetch(); return; } if (wxLoc() && wxNow().src !== 'live') { WX.tried = 0; render(); wxFetch(); } else wxLocate(); return; }
   if (t.dataset.wxManual) { pref('wxmanual', pref('wxmanual') === t.dataset.wxManual ? '' : t.dataset.wxManual); render(); return; }
   if (t.dataset.propUse || t.dataset.propEdit || t.dataset.propSkip) {
     const x = proposals().list[Number(t.dataset.propUse || t.dataset.propEdit || t.dataset.propSkip)]; if (!x) return;
@@ -3623,7 +3860,7 @@ document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.id === 'sort') { S.sort = el.value; pref('sort', S.sort); render(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.viewer) { closeViewer(); return; } if (S.designer) { if (frEscape() || !dzMayClose()) return; const a = S.designer.afterSave; S.designer = null; if (a) a(null); renderSheet(true); return; } if (S.open || S.builder) { S.open = null; S.builder = null; S.confirmDel = false; renderSheet(); } });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.viewer) { closeViewer(); return; } if (S.designer) { if (frEscape() || !dzMayClose()) return; const a = S.designer.afterSave; S.designer = null; if (a) a(null); renderSheet(true); return; } if (S.tripSheet) { S.tripSheet = null; renderSheet(); return; } if (S.open || S.builder) { S.open = null; S.builder = null; S.confirmDel = false; renderSheet(); } });
 document.addEventListener('input', (ev) => { const el = ev.target; if (el && el.dataset && 'minstyle' in el.dataset) { const v = document.getElementById('minsty-v'); if (v) v.textContent = Number(el.value) ? el.value : 'qualquer'; } });
 document.addEventListener('change', (ev) => { const el = ev.target; if (el && el.dataset && 'minstyle' in el.dataset) { pref('minStyle', String(Number(el.value) || 0)); render(); } });
 document.addEventListener('change', (ev) => { // camisola interior of a fit, of a day, or of the fit being built
@@ -3663,6 +3900,7 @@ async function boot() {
   sub(db.collection('days').orderBy('date', 'desc').limit(1000), 'days');
   sub(db.collection('fits').limit(500), 'fits');
   db.collection('games').onSnapshot((s) => { S.games = s.docs.map((x) => ({ id: x.id, ...x.data() })); if (S.ready) rerender(); }, () => {});
+  db.collection('trips').onSnapshot((s) => { S.trips = s.docs.map((x) => ({ id: x.id, ...x.data() })); if (S.ready) { rerender(); if (S.tripSheet) renderSheet(); } }, () => {});
   db.collection('elements').onSnapshot((s) => { S.elements = s.docs.map((x) => ({ id: x.id, ...x.data() })); if (S.designer && S.designer.free && document.getElementById('fr-wrap') && S.designer.free.libOpen) frRender(); }, () => {});
 }
 boot();
