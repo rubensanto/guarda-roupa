@@ -996,6 +996,7 @@ function viewToday() {
   wxAuto(); const n = wxNow();
   h += '<button class="bigbtn" data-prop-open>' + I('sparkles', 22) + (outs.length ? 'Propor outro fit' : 'Propor fits para hoje') + '<small>' + I(wxIcon(n), 15) + '</small><small style="margin-left:-6px">' + esc(wxShort(n)) + '</small></button>';
   h += '<div class="btnrow">' + buildBtn() + (outs.length ? '<button class="btn" data-add-outfit>' + I('layers') + 'Juntar outfit</button>' : '') + '</div>';
+  h += '<button class="chip" data-past-new style="align-self:center">' + I('calendar', 15) + 'Esqueci-me de registar um dia</button>';
   h += tripCardHtml();
   // foto ou vídeo do dia e o diário, num bloco que abre e fecha
   const open = !!S.upOpen;
@@ -2052,6 +2053,7 @@ function viewFits() {
   // histórico: todos os outfits usados, com filtro por tipo (normal, treino, jogo)
   const trs = S.trips.slice().sort((a, b) => b.start.localeCompare(a.start));
   if (trs.length) h += '<section class="stack" style="gap:8px" aria-label="Viagens"><h3 style="margin:0;display:flex;gap:6px;align-items:center">' + I('suitcase', 17) + 'Viagens</h3><div class="trlist">' + trs.map((tr) => { const n = outfitsDuring(tr), st = tr.start > today() ? 'daqui a ' + diffDays(today(), tr.start) + ' d' : tr.end >= today() && tripOpen(tr) ? 'em viagem' : n + (n === 1 ? ' outfit' : ' outfits'); return '<button class="trrow" data-tr-open="' + esc(tr.id) + '"><b>' + esc(tripPlace(tr)) + '</b><small>' + esc(fmtShort(tr.start)) + ' – ' + esc(fmtShort(tr.end)) + ' · ' + st + '</small></button>'; }).join('') + '</div></section>';
+  h += '<button class="btn" data-past-new style="border-style:dashed">' + I('calendar') + 'Registar um dia anterior</button>';
   h += fitPieceRow(worn());
   const allPast = worn().filter(hasAll).sort((a, b) => b.date.localeCompare(a.date) || (b.slot || 1) - (a.slot || 1));
   const hk = KINDS[S.histKind] ? S.histKind : 'all', past = allPast.filter((d) => hk === 'all' || kindOf(d) === hk), shownN = S.histN || 14;
@@ -2236,8 +2238,8 @@ function builderHtml() {
   const baseFits = activeFits().filter((f) => !creating || kindOf(f) === bk);
   const hint = { outer: 'opcional · 1 no máximo', top: '1 por tipo · podes juntar t-shirt e camisola', bottom: 'obrigatório · só 1 (calças ou calções)', shoe: 'obrigatório · só 1', acc: 'opcional' };
   let h = '<div class="sheet-wrap"><button class="scrim" data-close aria-label="Fechar"></button><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="bd-h">'
-    + '<div class="sheet-head"><h2 id="bd-h">' + (B.editDay ? 'Editar este outfit' : B.editFit ? 'Editar fit' : 'O meu fit') + '</h2>' + closeBtn() + '</div>'
-    + (B.editDay ? '' : B.editFit ? '<p class="note">Muda as peças ou as opções. Os dias em que já o usaste ficam como estavam.</p>' : B.baseTitle ? '<p class="note">A partir de um fit teu. Troca o que quiseres: fica guardado como um fit novo e o original não muda.</p>'
+    + '<div class="sheet-head"><h2 id="bd-h">' + (B.pastDay ? 'Registar um dia anterior' : B.editDay ? 'Editar este outfit' : B.editFit ? 'Editar fit' : 'O meu fit') + '</h2>' + closeBtn() + '</div>'
+    + (B.pastDay ? pastHead(B) : B.editDay ? '' : B.editFit ? '<p class="note">Muda as peças ou as opções. Os dias em que já o usaste ficam como estavam.</p>' : B.baseTitle ? '<p class="note">A partir de um fit teu. Troca o que quiseres: fica guardado como um fit novo e o original não muda.</p>'
       : baseFits.length ? '<div class="stack" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3>Começar a partir de um fit</h3><span class="eyebrow" style="font-size:12px">opcional · toca num</span></div><div class="pickrow">'
         + baseFits.map((f) => '<button class="pick pick-fit" data-bbase="' + esc(f.id) + '" aria-label="Começar a partir deste fit">' + dressedHtml(uids(f), 76, f.closed, f.opened) + (rateTxt(f) ? '<span>' + rateTxt(f) + '</span>' : '') + '</button>').join('') + '</div></div>' : '')
     + kindSeg('bkind', 'b', KINDS[B.kind] ? B.kind : 'normal', B.editDay ? 'Tipo deste outfit' : 'Tipo de fit')
@@ -2255,7 +2257,7 @@ function builderHtml() {
   h += '<button class="btn" data-b-newpiece style="border-style:dashed"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova peça (ex.: ainda sem foto)</button>';
   h += '<p class="status" role="status">' + (st.ok ? 'Fit completo: ' + B.sel.length + ' peças.' : 'Falta: ' + [!st.top && 'parte de cima', !st.bottom && 'calças ou calções', !st.shoe && 'calçado'].filter(Boolean).join(', ') + '.') + '</p>';
   h += B.editDay || B.editFit
-    ? '<div class="btnrow"><button class="btn" data-close>Cancelar</button><button class="btn primary" data-bsave="' + (B.editFit ? 'fit' : 'edit') + '"' + (st.ok ? '' : ' disabled') + '>' + I('check') + 'Guardar</button></div>'
+    ? '<div class="btnrow"><button class="btn" data-close>Cancelar</button><button class="btn primary" data-bsave="' + (B.editFit ? 'fit' : 'edit') + '"' + (st.ok ? '' : ' disabled') + '>' + I('check') + (B.pastDay ? 'Registar' : 'Guardar') + '</button></div>'
     : '<div class="btnrow"><button class="btn" data-bsave="guardar"' + (st.ok ? '' : ' disabled') + '>' + I('heart') + 'Guardar</button><button class="btn primary" data-bsave="hoje"' + (st.ok ? '' : ' disabled') + '>' + I('check') + 'Usar hoje</button></div>';
   return h + '</section></div>';
 }
@@ -2268,9 +2270,24 @@ function editFitBuilder(id) { // change this fit itself: name, pieces and option
 }
 function baseBuilder(id) { // new fit that starts as a copy of an existing one (the original is left alone)
   const f = S.fits.find((x) => x.id === id); if (!f) return;
-  S.open = null; const byKind = S.builder && S.builder.byKind;
+  S.open = null; const byKind = S.builder && S.builder.byKind, P = S.builder && S.builder.pastDay ? S.builder : null;
+  if (P) { S.builder = { sel: (f.pieces || []).filter((x) => { const p = pieceById(x); return p && !p.removed; }), title: f.title || '', closed: !!f.closed, opened: (f.opened || []).slice(), under: f.under || '', socks: f.socks || '', off: (f.off || []).slice(), kind: kindOf(f), editDay: P.editDay, editDate: P.editDate, pastDay: true }; renderSheet(); return; }
   S.builder = { byKind, sel: (f.pieces || []).filter((x) => { const p = pieceById(x); return p && !p.removed; }), title: (f.title || 'Fit') + ' (variação)', closed: !!f.closed, opened: (f.opened || []).slice(), under: f.under || '', socks: f.socks || '', off: (f.off || []).slice(), kind: kindOf(f), baseTitle: f.title || 'Fit' };
   renderSheet(); const sc = document.querySelector('.sheet'); if (sc) sc.scrollTop = 0;
+}
+function pastBuilder(d) { // registar um outfit de um dia anterior de que me esqueci (vai para esse dia, como se o tivesse escolhido)
+  d = d && d <= today() ? d : addDays(today(), -1);
+  S.open = null; S.propOpen = false;
+  S.builder = { sel: [], title: '', closed: false, opened: [], under: '', socks: '', off: [], kind: 'normal', editDay: newDayId(d).id, editDate: d, pastDay: true };
+  renderSheet(); const sc = document.querySelector('.sheet'); if (sc) sc.scrollTop = 0;
+}
+function pastHead(B) {
+  const n = outfitsOn(B.editDate).filter((d) => (d.pieces || []).length).length, fits = activeFits();
+  return '<p class="note">Para os dias em que te esqueceste de registar. Fica nesse dia e conta nas estatísticas como os outros.</p>'
+    + '<label class="stack" style="gap:6px"><h3>Dia</h3><input type="date" id="bdate" value="' + esc(B.editDate) + '" max="' + today() + '" style="font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);color:inherit"></label>'
+    + '<p class="status" style="margin-top:-4px">' + esc(fmtDay(B.editDate)) + (n ? ' · já tens ' + n + (n === 1 ? ' outfit' : ' outfits') + ' nesse dia: este junta-se.' : '') + '</p>'
+    + (fits.length ? '<div class="stack" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3>Foi um destes fits?</h3><span class="eyebrow" style="font-size:12px">opcional · toca num</span></div><div class="pickrow">'
+      + fits.map((f) => '<button class="pick pick-fit" data-bbase="' + esc(f.id) + '" aria-label="Usar este fit">' + dressedHtml(uids(f), 76, f.closed, f.opened) + (rateTxt(f) ? '<span>' + rateTxt(f) + '</span>' : '') + '</button>').join('') + '</div></div>' : '');
 }
 function bCreating(B) { return !!B && !B.editDay && !B.editFit; } // only when creating a fit are the pieces limited to its kind
 function bAllowed(p, kind) { // as mesmas peças que as propostas usam: normal = só casual; jogo = só FC Porto; treino = roupa de treino (casual só numa vaga obrigatória sem nada de treino)
@@ -2305,7 +2322,7 @@ function togglePick(id) {
 async function saveBuilder(mode) {
   const B = S.builder; if (!B || !builderState().ok || !db) return;
   const nameEl = document.getElementById('bname');
-  const title = (nameEl && nameEl.value.trim()) || 'O meu fit';
+  const title = (nameEl && nameEl.value.trim()) || (B.pastDay && B.title) || 'O meu fit';
   const pieces = B.sel.slice().sort((a, b) => SUB_ORDER.indexOf(subOf(pieceById(a))) - SUB_ORDER.indexOf(subOf(pieceById(b))));
   try {
     const under = UNDER[B.under] ? B.under : '', socks = SOCKS[B.socks] ? B.socks : '', closed = !!B.closed && hasOuter(pieces), opened = cleanOpened(uids({ under }, pieces), B.opened), kind = KINDS[B.kind] ? B.kind : 'normal', off = offOf(B, pieces);
@@ -2345,8 +2362,9 @@ async function saveBuilder(mode) {
       }
       else if (f && f.source === 'eu' && (f.timesUsed || 0) <= 1) await db.doc('fits/' + f.id).update({ title, pieces, closed, opened, under, socks, off, kind });
       else if (!same) { const r = await db.collection('fits').add({ title, pieces, reason: '', tags: [], status: 'gosto', source: 'eu', kind, closed, opened, under, socks, off, lastUsed: t, timesUsed: 1, createdAt: new Date().toISOString() }); fitId = r.id; }
-      await db.doc('days/' + day.id).set({ date: t, title, pieces, reason: same ? (day.reason || '') : '', worn: true, closed, opened, under, socks, off, kind, slot: day.slot || 1, fit: fitId, chosenAt: day.chosenAt || new Date().toISOString(), editedAt: new Date().toISOString() });
-      S.builder = null; renderSheet(); return;
+      await db.doc('days/' + day.id).set({ date: t, title, pieces, reason: same ? (day.reason || '') : '', worn: true, closed, opened, under, socks, off, kind, slot: day.slot || Number(String(day.id).split('~')[1] || 1), fit: fitId, chosenAt: day.chosenAt || new Date().toISOString(), editedAt: new Date().toISOString() });
+      if (B.pastDay) toast('Registado em ' + fmtDay(t) + '.');
+      S.builder = null; renderSheet(); render(); return;
     }
     const t = today(), old = fitOf(pieces);
     // same pieces as a fit I already have (or wore): it is that fit, so its rating and history stay together
@@ -3788,6 +3806,7 @@ document.addEventListener('click', (ev) => {
   if (t.dataset.delOk) { removePiece(t.dataset.delOk); return; }
   if (t.dataset.open) { S.builder = null; S.confirmDel = false; S.open = t.dataset.open; renderSheet(); const sc = document.querySelector('.sheet'); if (sc) sc.scrollTop = 0; return; }
   if (t.hasAttribute('data-close')) { S.open = null; S.builder = null; S.confirmDel = false; renderSheet(); return; }
+  if (t.hasAttribute('data-past-new')) { pastBuilder(); return; }
   if (t.hasAttribute('data-build')) { S.open = null; S.builder = { sel: [], title: '', kind: S.kind }; renderSheet(); return; }
   if (t.dataset.editDay) { const d = dayById(t.dataset.editDay); if (d) { S.open = null; S.builder = { sel: (d.pieces || []).filter((id) => { const p = pieceById(id); return p && !p.removed; }), title: d.title || '', closed: !!d.closed, opened: (d.opened || []).slice(), under: d.under || '', socks: d.socks || '', off: (d.off || []).slice(), kind: kindOf(d), editDay: d.id }; renderSheet(); } return; }
   if (t.hasAttribute('data-new-piece')) { openDesigner(null); return; }
@@ -3891,6 +3910,12 @@ document.addEventListener('change', (ev) => { // camisola interior of a fit, of 
   tgt[fld] = val;
   if (scope === 'b') { const n = document.getElementById('bname'); if (n) S.builder.title = n.value; renderSheet(); return; }
   render(); if (db) db.doc((scope === 'fit' ? 'fits/' : 'days/') + id).update({ [fld]: val }).catch(() => {});
+});
+document.addEventListener('change', (ev) => { // dia do outfit esquecido
+  const el = ev.target, B = S.builder; if (!el || el.id !== 'bdate' || !B || !B.pastDay) return;
+  let v = el.value; if (!v || v > today()) v = today();
+  const nm = document.getElementById('bname'); if (nm) B.title = nm.value;
+  B.editDate = v; B.editDay = newDayId(v).id; renderSheet(true);
 });
 document.getElementById('file').addEventListener('change', (e) => handleFile(e.target.files && e.target.files[0]));
 document.getElementById('dfile').addEventListener('change', (e) => dzLoadPhoto(e.target.files && e.target.files[0]));
