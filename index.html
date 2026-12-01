@@ -173,7 +173,7 @@ nav.tabs svg{width:24px;height:24px}
 .pair{display:flex;align-items:center;gap:10px;font-size:13px}
 .pair .mini span{width:40px;height:40px;border-radius:10px}
 .pair b{margin-left:auto;font-weight:500;color:var(--muted);white-space:nowrap}
-.dress{position:relative;aspect-ratio:10/18;max-width:100%;flex:none;background:var(--tile);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.dress{position:relative;aspect-ratio:10/18;max-width:100%;flex:none;contain:paint;background:var(--tile);border-radius:18px;border:1px solid var(--line);overflow:hidden}
 .dress .dl{position:absolute;height:auto;max-width:none;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
 .dress .dw{position:absolute;pointer-events:none}
 .dress .dw img{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
@@ -965,6 +965,16 @@ const starHtml = (r) => '<span class="stars" role="img" aria-label="' + (r == nu
 const periodLabel = () => (PERIODS.find((p) => p.id === S.period) || PERIODS[1]).label;
 
 // ---------- render ----------
+// Só volta a desenhar quando o HTML muda (as sincronizações em fundo não fazem piscar os manequins) e mantém onde estavam
+// as filas que deslizam para o lado (peças do construtor, propostas, histórico).
+const HROWS = '.pickrow,.withrow,.dg-row,.chips,.props,.hscroll';
+function paint(el, html) {
+  if (el._html === html && el._first === el.firstElementChild && el.firstElementChild) return false;
+  const lefts = [...el.querySelectorAll(HROWS)].map((r) => r.scrollLeft);
+  el.innerHTML = html; el._html = html; el._first = el.firstElementChild;
+  if (lefts.some(Boolean)) el.querySelectorAll(HROWS).forEach((r, i) => { if (lefts[i]) r.scrollLeft = lefts[i]; });
+  return true;
+}
 function render() {
   document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
   const main = document.getElementById('main');
@@ -972,8 +982,7 @@ function render() {
   if (S.offline) { main.innerHTML = '<div class="head"><h1>Guarda-Roupa</h1></div><p class="status err">Este browser não deixou guardar dados. Se estiveres em navegação privada, abre a app numa janela normal.</p>'; return; }
   const scroll = main.scrollTop;
   const wr = main.querySelector('.withrow'), wrLeft = wr ? wr.scrollLeft : 0; // keep the strip where it was while choosing pieces
-  main.innerHTML = S.tab === 'armario' ? viewCloset() : S.tab === 'fits' ? viewFits() : S.tab === 'stats' ? viewStats() : viewToday();
-  main.scrollTop = scroll;
+  if (paint(main, S.tab === 'armario' ? viewCloset() : S.tab === 'fits' ? viewFits() : S.tab === 'stats' ? viewStats() : viewToday())) main.scrollTop = scroll;
   const wr2 = main.querySelector('.withrow'); if (wr2 && wrLeft) wr2.scrollLeft = wrLeft;
   renderSheet();
 }
@@ -2406,7 +2415,7 @@ function renderSheet(force) {
   el.dataset.mode = '';
   if (S.tripReturn && !S.builder && !S.open) { const tr = tripById(S.tripReturn); S.tripReturn = null; if (tr) { tripAddWorn(tr); S.tripSheet = { id: tr.id }; renderSheet(); return; } }
   if (S.tripSheet) { tripKeep(); el.hidden = false; el.dataset.mode = 'trip'; el.innerHTML = tripSheetHtml(); const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; return; }
-  if (S.builder) { el.hidden = false; el.innerHTML = builderHtml(); const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; return; }
+  if (S.builder) { el.hidden = false; if (paint(el, builderHtml())) { const sc = el.querySelector('.sheet'); if (sc) sc.scrollTop = prevTop; } return; }
   const p = S.open && pieceById(S.open);
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false; el.innerHTML = pieceSheet(p);
