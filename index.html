@@ -1152,8 +1152,7 @@ function viewCloset() {
   h += '<div class="chips" role="group" aria-label="Filtrar por categoria"><button class="chip" data-filter="all" aria-pressed="' + (S.filter === 'all') + '">Todas</button>' + present.map((c) => '<button class="chip" data-filter="' + c.id + '" aria-pressed="' + (S.filter === c.id) + '">' + c.label + '</button>').join('') + '</div>';
   h += '<div class="toolbar"><label for="sort">' + I('sliders', 16) + '<select id="sort" aria-label="Ordenar em cada categoria">' + SORTS.map((s) => '<option value="' + s.id + '"' + (S.sort === s.id ? ' selected' : '') + '>' + s.label + '</option>').join('') + '</select></label></div>';
   if (!shown.length) return h + '<div class="empty">' + (!S.pieces.length ? 'O armário está vazio. Envia a primeira foto no separador Hoje.' : cg === 'porto' ? 'Ainda não marcaste nenhuma peça como «FC Porto». Abre uma peça e, em «Pertence a», toca na bola.' : cg === 'treino' ? 'Ainda não marcaste nenhuma peça como «Treino». Abre uma peça e, em «Pertence a», toca no halteres.' : 'Nada nesta categoria ainda.') + '</div>';
-  h += shown.map((c) => {
-    const list = sortPieces(S.pieces.filter((p) => subOf(p) === c.id && (!tagF || tagF(p))));
+  h += shown.flatMap((c0) => splitAcc(c0, sortPieces(S.pieces.filter((p) => subOf(p) === c0.id && (!tagF || tagF(p)))))).map(({ s: c, ps: list }) => {
     const body = '<section class="stack" aria-labelledby="cat-' + c.id + '"><div class="sec"><h2 id="cat-' + c.id + '">' + c.label + '</h2><span class="eyebrow">' + list.length + '</span></div><div class="grid">' + list.map(tileHtml).join('') + '</div></section>';
     return body;
   }).join('');
@@ -1744,6 +1743,10 @@ const accKind = (p) => { const ty = (p.design && p.design.type) || ''; const n =
 // interruptor «Com chapéu/gorro» ao propor fits: 'sim' | 'nao' (desligado por omissão)
 const hatAns = () => pref('hat') === 'sim' ? 'sim' : 'nao';
 const setHat = (v) => pref('hat', v);
+// secções de acessórios (no Armário e no construtor): relógios, bonés/gorros, cachecóis e outros; num fit só entra um de cada tipo
+const ACC_SEC = [['relogio', 'Relógios'], ['cabeca', 'Bonés e gorros'], ['cachecol', 'Cachecóis'], ['outro', 'Outros acessórios']];
+const accSec = (p) => { const k = accKind(p); return ACC_SEC.some((x) => x[0] === k) ? k : 'outro'; };
+const splitAcc = (s, ps) => s.id !== 'acc' ? [{ s, ps }] : ACC_SEC.map(([k, l]) => ({ s: { id: 'acc-' + k, label: l, group: 'acc' }, ps: ps.filter((p) => accSec(p) === k) })).filter((g) => g.ps.length);
 const isHead = (p) => !!p && groupOf(p) === 'acc' && accKind(p) === 'cabeca';
 const withAllowed = (p) => { const pool = tripPool(); return !!p && !p.removed && bAllowed(p, S.kind) && (!pool || pool.has(p.id)); };
 function focusPieces() { return (S.withPieces || []).map((id) => S.pieces.find((x) => x.id === id)).filter(withAllowed); }
@@ -2228,15 +2231,16 @@ function pieceSetHtml(p) { // small per-piece settings the layers and the daily 
 function builderState() {
   const sel = S.builder.sel.map(pieceById).filter(Boolean);
   const has = (g) => sel.some((p) => groupOf(p) === g);
-  return { top: has('top'), bottom: has('bottom'), shoe: has('shoe'), ok: has('top') && has('bottom') && has('shoe') };
+  const top = has('top') || (has('outer') && !!UNDER[S.builder.under]); // só casaco com a camisola interior por baixo também conta
+  return { top, viaUnder: top && !has('top'), bottom: has('bottom'), shoe: has('shoe'), ok: top && has('bottom') && has('shoe') };
 }
 
 function builderHtml() {
   const B = S.builder, st = builderState();
-  const bk = KINDS[B.kind] ? B.kind : 'normal', creating = bCreating(B);
-  const groups = SUBS.map((s) => ({ s, ps: S.pieces.filter((p) => subOf(p) === s.id && (!creating || bAllowed(p, bk))).sort((a, b) => bk === 'jogo' ? isPorto(b) - isPorto(a) : 0) })).filter((g) => g.ps.length);
+  const bk = KINDS[B.kind] ? B.kind : 'normal', creating = bLimited(B);
+  const groups = SUBS.flatMap((s) => splitAcc(s, S.pieces.filter((p) => subOf(p) === s.id && (!p.removed || B.sel.includes(p.id)) && (!creating || bAllowed(p, bk) || B.sel.includes(p.id))).sort((a, b) => bk === 'jogo' ? isPorto(b) - isPorto(a) : 0))).filter((g) => g.ps.length);
   const baseFits = activeFits().filter((f) => !creating || kindOf(f) === bk);
-  const hint = { outer: 'opcional · 1 no máximo', top: '1 por tipo · podes juntar t-shirt e camisola', bottom: 'obrigatório · só 1 (calças ou calções)', shoe: 'obrigatório · só 1', acc: 'opcional' };
+  const hint = { outer: 'opcional · 1 no máximo', top: '1 por tipo · podes juntar t-shirt e camisola', bottom: 'obrigatório · só 1 (calças ou calções)', shoe: 'obrigatório · só 1', acc: 'opcional · só 1' };
   let h = '<div class="sheet-wrap"><button class="scrim" data-close aria-label="Fechar"></button><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="bd-h">'
     + '<div class="sheet-head"><h2 id="bd-h">' + (B.pastDay ? 'Registar um dia anterior' : B.editDay ? 'Editar este outfit' : B.editFit ? 'Editar fit' : 'O meu fit') + '</h2>' + closeBtn() + '</div>'
     + (B.pastDay ? pastHead(B) : B.editDay ? '' : B.editFit ? '<p class="note">Muda as peças ou as opções. Os dias em que já o usaste ficam como estavam.</p>' : B.baseTitle ? '<p class="note">A partir de um fit teu. Troca o que quiseres: fica guardado como um fit novo e o original não muda.</p>'
@@ -2246,7 +2250,7 @@ function builderHtml() {
     + fitTools('b', 'b', B, B.sel, 'b')
     + '<div style="display:flex;justify-content:center;background:var(--sunk);border-radius:18px;padding:12px 0">' + dressedHtml(uids(B, B.sel), 170, B.closed, B.opened, S.backs.has('b')) + '</div>'
     + styleHtml('b', styleOf(uids(B, B.sel), B.closed, B.opened)) + optSel('b', 'b', B) + (B.under ? '<p class="status" style="font-size:13px;margin-top:-6px">Só se vê quando a peça de cima está aberta (meio fecho, camisa ou casaco).</p>' : '')
-    + '<div class="req" aria-label="O que falta"><span class="' + (st.top ? 'ok' : '') + '">' + (st.top ? '✓ ' : '') + 'Parte de cima</span><span class="' + (st.bottom ? 'ok' : '') + '">' + (st.bottom ? '✓ ' : '') + 'Calças ou calções</span><span class="' + (st.shoe ? 'ok' : '') + '">' + (st.shoe ? '✓ ' : '') + 'Calçado</span></div>';
+    + '<div class="req" aria-label="O que falta"><span class="' + (st.top ? 'ok' : '') + '">' + (st.top ? '✓ ' : '') + (st.viaUnder ? 'Casaco + interior' : 'Parte de cima') + '</span><span class="' + (st.bottom ? 'ok' : '') + '">' + (st.bottom ? '✓ ' : '') + 'Calças ou calções</span><span class="' + (st.shoe ? 'ok' : '') + '">' + (st.shoe ? '✓ ' : '') + 'Calçado</span></div>';
   if (creating && bk === 'jogo') { // no jogo só entra o que está marcado «FC Porto»: avisa o que falta marcar
     const has = (gr) => groups.some((g) => g.s.group === gr), miss = [!has('top') && 'parte de cima', !has('bottom') && 'calças ou calções', !has('shoe') && 'calçado'].filter(Boolean);
     if (miss.length) h += '<p class="note">Num fit de jogo só aparecem as peças marcadas «FC Porto». Ainda não tens ' + miss.join(' nem ') + ' do Porto: abre no Armário as que levas ao jogo e marca «FC Porto» além de «Casual».</p>';
@@ -2254,6 +2258,7 @@ function builderHtml() {
   h += groups.map((g) => '<div class="stack" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3>' + g.s.label + '</h3><span class="eyebrow" style="font-size:12px">' + hint[g.s.group] + '</span></div><div class="pickrow">'
     + g.ps.map((p) => { const on = B.sel.includes(p.id); return '<button class="pick" data-bpick="' + esc(p.id) + '" aria-pressed="' + on + '"><span class="pic"><img src="' + pieceSrc(p) + '" alt=""></span><span>' + esc(p.name) + '</span></button>'; }).join('')
     + '</div></div>').join('');
+  if (!st.top) h += '<p class="status" style="font-size:13px">Só com um casaco por cima da camisola interior? Escolhe o casaco e, em «Camisola interior», a que levaste: conta como parte de cima.</p>';
   h += '<button class="btn" data-b-newpiece style="border-style:dashed"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova peça (ex.: ainda sem foto)</button>';
   h += '<p class="status" role="status">' + (st.ok ? 'Fit completo: ' + B.sel.length + ' peças.' : 'Falta: ' + [!st.top && 'parte de cima', !st.bottom && 'calças ou calções', !st.shoe && 'calçado'].filter(Boolean).join(', ') + '.') + '</p>';
   h += B.editDay || B.editFit
@@ -2282,14 +2287,15 @@ function pastBuilder(d) { // registar um outfit de um dia anterior de que me esq
   renderSheet(); const sc = document.querySelector('.sheet'); if (sc) sc.scrollTop = 0;
 }
 function pastHead(B) {
-  const n = outfitsOn(B.editDate).filter((d) => (d.pieces || []).length).length, fits = activeFits();
+  const n = outfitsOn(B.editDate).filter((d) => (d.pieces || []).length).length, bk = KINDS[B.kind] ? B.kind : 'normal', fits = activeFits().filter((f) => kindOf(f) === bk);
   return '<p class="note">Para os dias em que te esqueceste de registar. Fica nesse dia e conta nas estatísticas como os outros.</p>'
     + '<label class="stack" style="gap:6px"><h3>Dia</h3><input type="date" id="bdate" value="' + esc(B.editDate) + '" max="' + today() + '" style="font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);color:inherit"></label>'
     + '<p class="status" style="margin-top:-4px">' + esc(fmtDay(B.editDate)) + (n ? ' · já tens ' + n + (n === 1 ? ' outfit' : ' outfits') + ' nesse dia: este junta-se.' : '') + '</p>'
     + (fits.length ? '<div class="stack" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3>Foi um destes fits?</h3><span class="eyebrow" style="font-size:12px">opcional · toca num</span></div><div class="pickrow">'
       + fits.map((f) => '<button class="pick pick-fit" data-bbase="' + esc(f.id) + '" aria-label="Usar este fit">' + dressedHtml(uids(f), 76, f.closed, f.opened) + (rateTxt(f) ? '<span>' + rateTxt(f) + '</span>' : '') + '</button>').join('') + '</div></div>' : '');
 }
-function bCreating(B) { return !!B && !B.editDay && !B.editFit; } // only when creating a fit are the pieces limited to its kind
+function bCreating(B) { return !!B && !B.editDay && !B.editFit; }
+function bLimited(B) { return bCreating(B) || !!(B && B.pastDay); } // a criar um fit ou a registar um dia anterior, as peças são as do tipo escolhido (como nas propostas)
 function bAllowed(p, kind) { // as mesmas peças que as propostas usam: normal = só casual; jogo = só FC Porto; treino = roupa de treino (casual só numa vaga obrigatória sem nada de treino)
   if (kind === 'jogo') return isPorto(p);
   if (kind !== 'treino') return isCasual(p);
@@ -2298,7 +2304,7 @@ function bAllowed(p, kind) { // as mesmas peças que as propostas usam: normal =
 }
 function bSwitchKind(k) { // creating: changing the kind clears the fit; going back to a kind brings back what was picked there (same builder only)
   const B = S.builder, cur = KINDS[B.kind] ? B.kind : 'normal';
-  if (bCreating(B) && k !== cur) {
+  if (bLimited(B) && k !== cur) {
     B.byKind = B.byKind || {};
     B.byKind[cur] = { sel: B.sel.slice(), closed: !!B.closed, opened: (B.opened || []).slice(), under: B.under || '', socks: B.socks || '' };
     const m = B.byKind[k] || { sel: [], closed: false, opened: [], under: '', socks: '' };
@@ -2313,7 +2319,7 @@ function togglePick(id) {
   const g = groupOf(p), sub = subOf(p);
   // exclusive slots: one outer, one bottom (calças OR calções), one shoe, one per top type
   B.sel = B.sel.filter((x) => { const q = pieceById(x); if (!q) return false;
-    if (g === 'acc') return true;
+    if (g === 'acc') return groupOf(q) !== 'acc' || accKind(q) !== accKind(p); // um relógio, um boné/gorro… por fit
     if (g === 'top') return subOf(q) !== sub;
     return groupOf(q) !== g; });
   B.sel.push(id);
