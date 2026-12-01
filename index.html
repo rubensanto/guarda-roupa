@@ -269,6 +269,7 @@ nav.tabs svg{width:24px;height:24px}
 .bk-tag{position:absolute;left:50%;top:6px;transform:translateX(-50%);z-index:9;white-space:nowrap;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(20,20,20,.72);color:#fff}
 .bkrow{display:flex;justify-content:center;margin:-2px 0 6px}
 .dress .dsock{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.dress .dsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .hatsw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:none;border:0;padding:2px 0;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
 .hatsw span{display:flex;flex-direction:column;gap:2px}.hatsw small{color:var(--muted,#888);font-size:12.5px}
 .hatsw i{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--line);transition:background .15s}
@@ -1273,48 +1274,64 @@ function dressedBackHtml(ids, w) {
   if (unknown) L.push('<span class="bk-tag">Costas por confirmar</span>');
   return '<div class="dress" role="img" aria-label="Fit de costas' + (unknown ? ' (ainda não sei como são as costas de ' + unknown + ' peça' + (unknown > 1 ? 's' : '') + ')' : '') + '" style="width:' + (w || 200) + 'px">' + (L.length ? L.join('') : '<span class="dress-empty">Escolhe peças para ver o fit</span>') + '</div>';
 }
+// O manequim de frente é UM só SVG (imagens + <mask>/<clipPath> do próprio SVG), em vez de camadas com máscaras CSS:
+// no iPhone as máscaras CSS dentro de janelas com scroll faziam desaparecer peças. Coordenadas: viewBox 0 0 100 180
+// (as percentagens antigas: x = left, y = top × 1,8; as imagens são quadradas, h = w).
+const dHash = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const pctPoly = (poly, bx) => poly.replace(/^polygon\(|\)$/g, '').split(',').map((pt) => { const [x, y] = pt.trim().split(/\s+/).map(parseFloat); return +(bx.x + x / 100 * bx.w).toFixed(2) + ',' + +(bx.y + y / 100 * bx.w).toFixed(2); }).join(' ');
 function dressedHtml(ids, w, closed, opened, back) {
   if (back) return dressedBackHtml(ids, w);
   const ps = (ids || []).map(pieceById).filter(Boolean);
   const bottom = ps.find((p) => groupOf(p) === 'bottom'), shoe = ps.find((p) => groupOf(p) === 'shoe');
   const accs = ps.filter((p) => groupOf(p) === 'acc' && !p.virtual);
-  const L = [];
-  const img = (p, cls, st) => '<img class="' + cls + '" src="' + pieceSrc(p) + '" alt="" style="' + st + '">';
-  if (bottom) L.push(img(bottom, 'dl', 'left:9%;top:43%;width:82%;z-index:1'));
+  const defs = new Map(), L = []; // L: [z, svg]
+  const def = (kind, inner, attrs) => { const id = 'gr' + kind[0] + dHash(kind + attrs + inner); if (!defs.has(id)) defs.set(id, '<' + kind + ' id="' + id + '" ' + attrs + '>' + inner + '</' + kind + '>'); return id; };
+  const im = (src, bx, extra) => '<image href="' + esc(src) + '" x="' + bx.x + '" y="' + bx.y + '" width="' + bx.w + '" height="' + bx.w + '" preserveAspectRatio="xMidYMin meet"' + (extra || '') + '/>';
+  const SH = ' filter="url(#grds)"';
+  const maskId = (src, bx) => def('mask', im(src, bx), 'maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="220" style="mask-type:alpha"');
+  const clipId = (pts) => def('clipPath', '<polygon points="' + pts + '"/>', 'clipPathUnits="userSpaceOnUse"');
+  const wrapMasks = (inner, ms) => ms.reduce((acc, m) => '<g mask="url(#' + maskId(m[0], m[1]) + ')">' + acc + '</g>', inner);
+  if (bottom) L.push([1, im(pieceSrc(bottom), { x: 9, y: 77.4, w: 82 }, SH)]);
   const sock = ps.find((p) => p.sock);
   if (sock && shoe) { // behind the trousers and the shoes: only the stretch between hem and shoe is seen
     const k = SOCKS[sock.sock], one = (x) => '<rect x="' + x + '" y="138" width="11" height="22" rx="2.5" fill="' + k[1] + '" stroke="' + k[2] + '" stroke-width="1"/><path d="M' + x + ' 142.5h11" stroke="' + k[2] + '" stroke-width=".6" fill="none"/>'
       + [2.2, 4.4, 6.6, 8.8].map((d) => '<path d="M' + (x + d) + ' 138.6v3.4" stroke="' + k[2] + '" stroke-width=".45" opacity=".7"/>').join('');
-    L.push('<svg class="dsock" viewBox="0 0 100 180" aria-hidden="true">' + one(34.5) + one(54.5) + '</svg>');
+    L.push([0, one(34.5) + one(54.5)]);
   }
+  const IN = { x: 2, y: 1.8, w: 96 }, OUT = { x: 0, y: 0, w: 100 };
   const vis = visibleTorso(ids, closed, opened);
   const half = vis.find((v) => v.open && openKind(v.p) === 'half');
   const halfSrc = half ? pieceSrc(half.p) : '';
   if (half) // inside of the open collar, only where the piece itself is: seen above whatever is worn under it
-    L.push('<span class="dw" style="left:2%;top:1%;width:96%;aspect-ratio:1;z-index:1;clip-path:' + WIN.half + ';background:' + shade(half.p.color || '#888888', 0.5) + maskOf(halfSrc) + '"></span>');
+    L.push([1, '<g clip-path="url(#' + clipId(pctPoly(WIN.half, IN)) + ')">' + wrapMasks('<rect x="0" y="0" width="100" height="180" fill="' + shade(half.p.color || '#888888', 0.5) + '"/>', [[halfSrc, IN]]) + '</g>']);
   vis.forEach((v, i) => {
-    const p = v.p, k = openKind(p), z = 5 - i;
-    const box = subOf(p) === 'outer' ? 'left:0;top:0;width:100%' : 'left:2%;top:1%;width:96%';
+    const p = v.p, k = openKind(p), z = 5 - i, isOut = subOf(p) === 'outer', bx = isOut ? OUT : IN;
     let src = pieceSrc(p), clip = '';
     if (v.open) {
       if (k === 'half') clip = CLIP_V;
       else if (p.openIcon || !p.icon) src = pieceSrc(p, true);
       else clip = CLIP_GAP;
     }
+    let g = im(src, bx, SH);
+    if (clip) g = '<g clip-path="url(#' + clipId(pctPoly(clip, bx)) + ')">' + g + '</g>';
     // a layer under an open one is only seen inside that one's outline (as if it were closed): it never pokes out
-    // at the sides, below the hem or past the sleeves. The outer piece sits in a box 2 % bigger, hence its offset.
-    const ms = vis.slice(0, i).filter((w) => w.open).map((w) => [pieceSrc(w.p), subOf(w.p) === 'outer' && subOf(p) !== 'outer' ? '50% 45%/104.1667% 104.1667%' : '0 0/100% 100%']);
-    if (v.win === 'half' && half && half.p !== p && !ms.some((m) => m[0] === halfSrc)) ms.push([halfSrc, '0 0/100% 100%']);
-    const lim = masksOf(ms);
-    L.push('<span class="dw" style="' + box + ';z-index:' + z + (v.win ? ';clip-path:' + WIN[v.win] : '') + lim + '"><img src="' + src + '" alt=""' + (clip ? ' style="clip-path:' + clip + '"' : '') + '></span>');
+    const ms = vis.slice(0, i).filter((u) => u.open).map((u) => [pieceSrc(u.p), subOf(u.p) === 'outer' ? OUT : bx]);
+    if (v.win === 'half' && half && half.p !== p && !ms.some((m) => m[0] === halfSrc)) ms.push([halfSrc, IN]);
+    g = wrapMasks(g, ms);
+    if (v.win === 'half') g = '<g clip-path="url(#' + clipId(pctPoly(WIN.half, bx)) + ')">' + g + '</g>';
+    else if (v.win === 'band') g = '<g clip-path="url(#' + clipId(pctPoly('polygon(30% 0,70% 0,70% 100%,30% 100%)', bx)) + ')">' + g + '</g>';
+    L.push([z, g]);
   });
   if (shoe) {
-    if (shoe.pair) L.push(img(shoe, 'dl', 'left:28%;top:73%;width:44%;z-index:6'));
-    else { L.push(img(shoe, 'dl', 'left:12%;top:74%;width:40%;z-index:6;transform:scaleX(-1)')); L.push(img(shoe, 'dl', 'left:48%;top:74%;width:40%;z-index:6')); }
+    const s = pieceSrc(shoe);
+    if (shoe.pair) L.push([6, im(s, { x: 28, y: 131.4, w: 44 }, SH)]);
+    else L.push([6, im(s, { x: 12, y: 133.2, w: 40 }, SH + ' transform="matrix(-1 0 0 1 64 0)"') + im(s, { x: 48, y: 133.2, w: 40 }, SH)]);
   }
-  accs.slice(0, 2).forEach((p, i) => L.push(img(p, 'dl', 'left:' + (i ? 70 : 0) + '%;top:56%;width:30%;z-index:7')));
+  accs.slice(0, 2).forEach((p, i) => L.push([7, im(pieceSrc(p), { x: i ? 70 : 0, y: 100.8, w: 30 }, SH)]));
   const names = ps.map((p) => p.name).join(', ');
-  return '<div class="dress" role="img" aria-label="Fit vestido: ' + esc(names) + '" style="width:' + (w || 200) + 'px">' + (L.length ? L.join('') : '<span class="dress-empty">Escolhe peças para ver o fit</span>') + '</div>';
+  const body = L.length ? '<svg class="dsvg" viewBox="0 0 100 180" aria-hidden="true"><defs><filter id="grds" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="1.1" stdDeviation=".8" flood-color="#000" flood-opacity=".18"/></filter>' + [...defs.values()].join('') + '</defs>'
+    + L.map((x, i) => [x[0], i, x[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).join('') + '</svg>' : '<span class="dress-empty">Escolhe peças para ver o fit</span>';
+  return '<div class="dress" role="img" aria-label="Fit vestido: ' + esc(names) + '" style="width:' + (w || 200) + 'px">' + body + '</div>';
 }
 
 // ---------- colour, pattern and style sense (used by the daily proposals) ----------
