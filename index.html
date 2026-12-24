@@ -343,6 +343,11 @@ input[type="date"]{min-height:44px;border-radius:12px;border:1px solid var(--lin
 .btnrow{display:flex;gap:8px;align-items:center}
 .btnrow .btn{flex:1}
 .btnrow .btn.primary{flex:1.6}
+.askday{border:0;border-radius:24px;padding:20px;width:min(92vw,400px);background:var(--surface);color:var(--fg);box-shadow:0 24px 60px -20px rgba(0,0,0,.45)}
+.askday::backdrop{background:rgba(10,12,11,.5)}
+.askday form{display:flex;flex-direction:column;gap:10px}
+.askday p{margin:0 0 4px;color:var(--muted)}
+.askday .btn{height:auto;padding-block:10px;overflow-wrap:anywhere}
 .meta-line{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin:0;flex-wrap:wrap}
 .disc{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:none;background:none;padding:0;font-weight:600;font-size:15px;color:var(--fg);text-align:left}
 .disc .i:last-child{margin-left:auto;color:var(--muted);transition:transform .15s}
@@ -1073,15 +1078,34 @@ function outfitCard(plan, i, n) {
   return h + '</section>';
 }
 // o que escolho para hoje vai para um outfit do mesmo tipo (troca-o) ou, se não houver, para um outfit novo;
-// «Outro outfit hoje» obriga a juntar mais um, mesmo do mesmo tipo
+// «Juntar outfit» junta sempre mais um. Nos outros caminhos, se já houver um do mesmo tipo com outras peças, askDay pergunta
+// se é para juntar (S.adding) ou trocar (S.swapId); cancelar não muda nada.
+function askDay(kind, pieces) {
+  S.swapId = null;
+  const same = outfitsOn(today()).filter((d) => kindOf(d) === kind && (d.pieces || []).length);
+  if (S.adding || !same.length) return Promise.resolve(true);
+  const eq = same.find((d) => fitKey(d.pieces) === fitKey(pieces || []));
+  if (eq) { S.swapId = eq.id; return Promise.resolve(true); }
+  return new Promise((done) => {
+    const dl = document.createElement('dialog'), nm = { normal: 'casual', treino: 'de treino', jogo: 'de jogo' }[kind] || '';
+    dl.className = 'askday'; dl.setAttribute('aria-labelledby', 'askday-h');
+    dl.innerHTML = '<form method="dialog"><h2 id="askday-h">' + (same.length > 1 ? 'Já tens ' + same.length + ' outfits ' + (kind === 'normal' ? 'casuais' : nm) : 'Já tens um outfit ' + nm) + ' hoje</h2><p>Queres ficar com os dois ou trocar?</p>'.replace('os dois', same.length > 1 ? 'todos' : 'os dois')
+      + '<button class="btn primary" value="add">' + I('layers') + 'Juntar outro outfit</button>'
+      + same.map((d, i) => '<button class="btn" value="' + esc(d.id) + '">Trocar ' + (same.length > 1 ? 'o ' + (i + 1) + '.º: ' : '') + '«' + esc(d.title || 'O meu fit') + '»</button>').join('')
+      + '<button class="btn" value="">Cancelar</button></form>';
+    dl.addEventListener('keydown', (e) => e.stopPropagation());
+    dl.addEventListener('close', () => { const v = dl.returnValue; dl.remove(); if (v === 'add') S.adding = true; else if (v) S.swapId = v; done(!!v); });
+    document.body.appendChild(dl); dl.showModal();
+  });
+}
 function targetDay(kind) {
   const t = today();
-  if (!S.adding) { const same = outfitsOn(t).filter((d) => kindOf(d) === kind).pop(); if (same) return { id: same.id, slot: same.slot || 1, replaced: true }; }
+  if (!S.adding) { const all = outfitsOn(t).filter((d) => kindOf(d) === kind), same = all.find((d) => d.id === S.swapId) || all.pop(); if (same) return { id: same.id, slot: same.slot || 1, replaced: true }; }
   return newDayId(t);
 }
 async function wearToday(data, kind) {
   const t = today(), k = KINDS[kind] ? kind : 'normal', tg = targetDay(k), before = outfitsOn(t).length;
-  S.adding = false; if (S.propOpen) { S.propOpen = false; const m = document.getElementById('main'); if (m) setTimeout(() => { m.scrollTop = 0; }, 0); }
+  S.adding = false; S.swapId = null; if (S.propOpen) { S.propOpen = false; const m = document.getElementById('main'); if (m) setTimeout(() => { m.scrollTop = 0; }, 0); }
   await db.doc('days/' + tg.id).set(Object.assign({ date: t, worn: true, closed: false, chosenAt: new Date().toISOString() }, data, { kind: k, slot: tg.slot }));
   if (!tg.replaced && before) toast('Juntei a hoje: agora tens ' + (before + 1) + ' outfits.');
   return tg.id;
@@ -1970,6 +1994,7 @@ async function useProposal(x) {
   if (!x || !db) return;
   const known = x.known || fitOf(x.ids), kind = S.kind;
   if (known) { useFit(known.id, kind); return; }
+  if (!await askDay(kind, x.ids)) return;
   const t = today(), d = parse(t), title = (kind === 'jogo' ? 'Jogo de ' : kind === 'treino' ? 'Treino de ' : 'Proposta de ') + d.getDate() + ' ' + MONTHS[d.getMonth()], reason = x.notes.join(' · ');
   try {
     const ref = await db.collection('fits').add({ title, pieces: x.ids, reason, tags: ['Proposta do dia'], status: 'proposta', source: 'app', kind, closed: false, lastUsed: t, timesUsed: 1, createdAt: new Date().toISOString() });
@@ -2398,6 +2423,7 @@ async function saveBuilder(mode) {
       if (B.pastDay) toast('Registado em ' + fmtDay(t) + '.');
       S.builder = null; renderSheet(); render(); return;
     }
+    if (mode === 'hoje' && !await askDay(kind, pieces)) return;
     const t = today(), old = fitOf(pieces);
     // same pieces as a fit I already have (or wore): it is that fit, so its rating and history stay together
     const past = worn().filter((d) => d.date !== t && fitKey(d.pieces || []) === fitKey(pieces));
@@ -2491,6 +2517,7 @@ async function useFit(id, kind) {
   const f = S.fits.find((x) => x.id === id); if (!f || !db) return;
   const t = today();
   kind = kind || (kindOf(f) !== 'normal' ? kindOf(f) : S.kind);
+  if (!await askDay(kind, f.pieces)) return;
   try {
     await wearToday({ title: f.title, pieces: f.pieces || [], reason: f.reason || '', closed: !!f.closed, opened: f.opened || [], under: f.under || '', socks: f.socks || '', off: f.off || [], fit: f.id }, kind);
     if (kind !== 'normal' && kindOf(f) === 'normal' && f.source !== 'eu') await db.doc('fits/' + f.id).update({ kind });
